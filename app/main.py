@@ -92,11 +92,18 @@ async def lifespan(app: FastAPI):
     if getattr(settings, "USE_LOCAL_LLM", True) and getattr(settings, "OLLAMA_WARMUP_ON_STARTUP", True):
         if (settings.DEFAULT_CHAT_PROVIDER or "").lower() == "ollama":
             import asyncio
-            from app.providers.factory import ModelFactory
-            ModelFactory._init_providers()
-            ollama_prov = ModelFactory._chat_providers.get("ollama")
-            if ollama_prov and hasattr(ollama_prov, "warmup_models"):
-                warmup_task = asyncio.create_task(ollama_prov.warmup_models())
+
+            async def _bg_ollama_warmup() -> None:
+                try:
+                    from app.providers.factory import ModelFactory
+                    await asyncio.to_thread(ModelFactory._init_providers)
+                    ollama_prov = ModelFactory._chat_providers.get("ollama")
+                    if ollama_prov and hasattr(ollama_prov, "warmup_models"):
+                        await ollama_prov.warmup_models()
+                except Exception as w_err:
+                    logger.debug(f"Background Ollama warmup notice: {w_err}")
+
+            warmup_task = asyncio.create_task(_bg_ollama_warmup())
 
     yield
 
