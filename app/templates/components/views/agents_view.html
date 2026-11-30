@@ -1,0 +1,104 @@
+<!-- Dedicated Multi-Agent Orchestration View -->
+<div class="agents-view-container" id="agents-view-container">
+  <div class="agents-header">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h2 class="agents-header-title">
+          <span>🤖</span>
+          <span>Multi-Agent Orchestration</span>
+          <span class="badge-pill" style="font-size: 0.72rem; background: rgba(78, 222, 163, 0.15); color: var(--accent-emerald); padding: 2px 8px; border-radius: 9999px;">LangGraph DAG</span>
+        </h2>
+        <p class="agents-header-desc">
+          Stateful multi-agent collaborative workflows: 6 specialized autonomous roles executing atomic micro-tasks with MCP tool routing and citation verification.
+        </p>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button id="agents-open-modal-btn" type="button" class="btn btn-outline" style="min-height: 44px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;" title="Open Expanded Modal">
+          <span>⤢</span>
+          <span>Expanded View</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6-Stage Visual Workflow Ribbon -->
+  <div class="agents-workflow-ribbon" role="region" aria-label="6-Stage Agent Pipeline">
+    <div id="agent-view-stage-0" class="agent-stage-step active">
+      <span class="agent-stage-step-num">Stage 0</span>
+      <span style="font-size: 16px; margin: 2px 0;">🧠</span>
+      <span class="agent-stage-step-name">Decision</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Strategy</span>
+    </div>
+    <div id="agent-view-stage-1" class="agent-stage-step">
+      <span class="agent-stage-step-num">Stage 1</span>
+      <span style="font-size: 16px; margin: 2px 0;">🔍</span>
+      <span class="agent-stage-step-name">Research</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">RAG &amp; Web</span>
+    </div>
+    <div id="agent-view-stage-2" class="agent-stage-step">
+      <span class="agent-stage-step-num">Stage 2</span>
+      <span style="font-size: 16px; margin: 2px 0;">📋</span>
+      <span class="agent-stage-step-name">Generator</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Subtasks</span>
+    </div>
+    <div id="agent-view-stage-3" class="agent-stage-step">
+      <span class="agent-stage-step-num">Stage 3</span>
+      <span style="font-size: 16px; margin: 2px 0;">⚡</span>
+      <span class="agent-stage-step-name">Executor</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">MCP Tools</span>
+    </div>
+    <div id="agent-view-stage-4" class="agent-stage-step">
+      <span class="agent-stage-step-num">Stage 4</span>
+      <span style="font-size: 16px; margin: 2px 0;">🛡️</span>
+      <span class="agent-stage-step-name">Validator</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Quality Gate</span>
+    </div>
+    <div id="agent-view-stage-5" class="agent-stage-step">
+      <span class="agent-stage-step-num">Stage 5</span>
+      <span style="font-size: 16px; margin: 2px 0;">🚀</span>
+      <span class="agent-stage-step-name">Deployer</span>
+      <span style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Telemetry</span>
+    </div>
+  </div>
+
+  <!-- Agent Goal Launcher Card -->
+  <div class="agent-launch-card">
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <label for="agents-view-goal-input" style="font-size: 13px; font-weight: 600; color: var(--text-primary);">
+        Autonomous Objective / Goal
+      </label>
+      <textarea id="agents-view-goal-input" class="chat-textarea" rows="2"
+        style="width: 100%; border-radius: 8px; padding: 10px; font-size: 13px; background: var(--bg-tertiary); border: 1px solid var(--border-color); color: var(--text-primary);"
+        placeholder="Describe the objective for the 6-agent LangGraph workflow..."></textarea>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="agents-view-anonymous-toggle" checked>
+          <span>Anonymous Proxy (Scrub PII)</span>
+        </label>
+      </div>
+      <button id="agents-view-launch-btn" type="button" class="agent-launch-btn" title="Launch Autonomous Workflow">
+        <span>🚀</span>
+        <span>Launch Agent Workflow</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Agent Live Telemetry Console & Execution Stream -->
+  <div style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+    <h4 style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0; display: flex; align-items: center; gap: 6px;">
+      <span>📟</span>
+      <span>Live Workflow Telemetry &amp; Logs</span>
+    </h4>
+    <span id="agents-view-status-badge" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Status: Standby</span>
+  </div>
+
+  <div class="agent-telemetry-console" id="agents-view-console" role="log" aria-live="polite">
+    <div class="telemetry-line">
+      <span class="telemetry-timestamp">[00:00:00]</span>
+      <span class="telemetry-msg">Multi-Agent engine standby. Ready to dispatch autonomous tasks.</span>
+    </div>
+  </div>
+</div>

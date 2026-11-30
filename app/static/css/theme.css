@@ -890,15 +890,61 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 
 /* Light Theme Modals */
 [data-theme="light"] .modal-card,
+[data-theme="light"] .modal-card.modal-card-structured,
+[data-theme="light"] .modal-card.modal-card-share,
+[data-theme="light"] .modal-card.modal-card-compact-memory,
 [data-theme="light"] .checkout-modal-card {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.12);
-  color: #090d16;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.15);
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: #090d16 !important;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.15) !important;
+}
+
+[data-theme="light"] .modal-header {
+  background: #ffffff !important;
+  border-bottom-color: rgba(15, 23, 42, 0.1) !important;
 }
 
 [data-theme="light"] .modal-header h3 {
   color: #090d16;
+}
+
+[data-theme="light"] .modal-footer {
+  background: #f8fafc !important;
+  border-top-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+[data-theme="light"] .modal-section-card {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+}
+
+[data-theme="light"] .switch-slider,
+[data-theme="light"] #room-public-slider {
+  background-color: #cbd5e1 !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+
+[data-theme="light"] .switch-slider::before,
+[data-theme="light"] #room-public-slider::before {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25) !important;
+}
+
+[data-theme="light"] .switch input:checked + .switch-slider,
+[data-theme="light"] .switch input:checked + #room-public-slider {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+}
+
+[data-theme="light"] #pii-breach-section {
+  background: rgba(239, 68, 68, 0.03) !important;
+  border-color: rgba(239, 68, 68, 0.2) !important;
+}
+
+[data-theme="light"] #room-members-list {
+  background: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
 }
 
 [data-theme="light"] .form-control {

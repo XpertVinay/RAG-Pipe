@@ -97,7 +97,22 @@ class Settings(BaseSettings):
     OLLAMA_TIMEOUT: float = 300.0
     OLLAMA_KEEP_ALIVE: str = "60m"
     OLLAMA_NUM_THREADS: Optional[int] = None
+    OLLAMA_NUM_CTX: int = 4096
+    OLLAMA_NUM_PREDICT: int = 1024
+    OLLAMA_WARMUP_ON_STARTUP: bool = True
     EMBEDDING_BATCH_SIZE: int = 8
+
+    # LLM Response & Embedding Cache + Concurrency Bulkhead (Local VPS Optimization)
+    LLM_RESPONSE_CACHE_ENABLED: bool = True
+    LLM_RESPONSE_CACHE_TTL_SECONDS: int = 1800
+    LLM_RESPONSE_CACHE_MAX_ITEMS: int = 512
+    LLM_RESPONSE_CACHE_MAX_BYTES: int = 8 * 1024 * 1024  # 8 MB
+    EMBEDDING_CACHE_MAX_ITEMS: int = 1024
+    EMBEDDING_CACHE_TTL_SECONDS: int = 3600
+    LLM_MAX_CONCURRENT_REQUESTS: int = 2
+    LLM_QUEUE_WAIT_TIMEOUT: float = 15.0
+    GRADING_FAST_PASS_SCORE: float = 0.55
+    FAST_GREETING_ENABLED: bool = True
 
     # External Provider Keys
     OPENAI_API_KEY: Optional[str] = None

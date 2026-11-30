@@ -179,3 +179,47 @@ async def test_sse_stream_emits_meaning_status_and_meta(client: AsyncClient):
     # Verify done event
     assert "event: done" in body
 
+
+@pytest.mark.asyncio
+async def test_summarize_room_documents_without_docs_demands_documentation():
+    """Verify that summarizing uploaded documents in a room requires documentation when no docs exist."""
+    from app.agent.meaning import is_documentation_required
+    query = "Summarize the key concepts and points from the uploaded documents in this room."
+    assert is_documentation_required(query) is True
+
+    # When no documents are retrieved, ensure clear insufficient evidence notice is returned
+    state: AgentState = {
+        "query": query,
+        "original_query": query,
+        "intent": "qa",
+        "semantic_intent": "summarization_synthesis",
+        "documents": [],
+        "citations": [],
+    }
+    ans = await generate_grounded_answer(state)
+    assert "do not contain sufficient information" in ans["answer"]
+    assert "Provide a comprehensive, sensible" not in ans["answer"]
+
+
+@pytest.mark.asyncio
+async def test_summarize_room_documents_with_chunks_accepts_and_grounds():
+    """Verify that document chunks are accepted without word overlap rejection for summarization queries."""
+    from app.agent.nodes import grade_documents
+    query = "Summarize the key concepts and points from the uploaded documents in this room."
+    doc = LCDocument(
+        page_content="Apache Kafka uses partitioned commit logs to distribute streaming events with low latency.",
+        metadata={"filename": "architecture.pdf", "chunk_id": "c1", "document_id": "d1", "page": 1},
+    )
+    state: AgentState = {
+        "query": query,
+        "original_query": query,
+        "intent": "qa",
+        "semantic_intent": "summarization_synthesis",
+        "documents": [doc],
+        "citations": [],
+    }
+    grade_res = await grade_documents(state)
+    assert grade_res["is_relevant"] is True
+    assert len(grade_res["documents"]) == 1
+
+

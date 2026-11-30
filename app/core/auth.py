@@ -156,17 +156,38 @@ def extract_token_from_request(
 ) -> Optional[str]:
     """Extract JWT token from Bearer header, URL query parameter, or browser cookies."""
     if auth and auth.credentials:
+        if request:
+            try:
+                request.state.auth_source = "header"
+            except AttributeError:
+                pass
         return auth.credentials
     if request:
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
+            try:
+                request.state.auth_source = "header"
+            except AttributeError:
+                pass
             return auth_header[7:].strip()
         query_token = request.query_params.get("token")
         if query_token:
+            try:
+                request.state.auth_source = "query"
+            except AttributeError:
+                pass
             return query_token.strip()
         cookie_token = request.cookies.get("access_token") or request.cookies.get("token")
         if cookie_token:
+            try:
+                request.state.auth_source = "cookie"
+            except AttributeError:
+                pass
             return cookie_token.strip()
+        try:
+            request.state.auth_source = None
+        except AttributeError:
+            pass
     return None
 
 

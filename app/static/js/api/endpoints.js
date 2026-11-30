@@ -100,6 +100,11 @@
     const headers = {};
     const token = API.getAccessToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    let csrfToken = API.getCsrfToken ? API.getCsrfToken() : null;
+    if (!csrfToken && API.fetchCsrfToken) {
+      csrfToken = await API.fetchCsrfToken();
+    }
+    if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
     const res = await fetch(`/api/rooms/${roomId}/upload`, {
       method: 'POST',
@@ -220,6 +225,11 @@
     const headers = {};
     const token = API.getAccessToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    let csrfToken = API.getCsrfToken ? API.getCsrfToken() : null;
+    if (!csrfToken && API.fetchCsrfToken) {
+      csrfToken = await API.fetchCsrfToken();
+    }
+    if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
 
     const res = await fetch('/api/documents/upload', {
       method: 'POST',

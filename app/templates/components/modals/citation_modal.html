@@ -15,9 +15,9 @@
 
       <!-- Center: View Mode Switcher -->
       <div class="evidence-view-tabs">
-        <button id="evidence-tab-split" class="evidence-tab-btn active" title="Split view: Highlighted lines + Live document">⚡ Split View</button>
-        <button id="evidence-tab-highlights" class="evidence-tab-btn" title="View highlighted document text with line numbers">🎯 Highlighted Lines</button>
-        <button id="evidence-tab-document" class="evidence-tab-btn" title="View original document/PDF">📄 Live Document</button>
+        <button id="evidence-tab-split" class="evidence-tab-btn active" onclick="window.updateEvidenceViewMode('split')" title="Split view: Highlighted lines + Live document">⚡ Split View</button>
+        <button id="evidence-tab-highlights" class="evidence-tab-btn" onclick="window.updateEvidenceViewMode('highlights')" title="View highlighted document text with line numbers">🎯 Highlighted Lines</button>
+        <button id="evidence-tab-document" class="evidence-tab-btn" onclick="window.updateEvidenceViewMode('document')" title="View original document/PDF">📄 Live Document</button>
       </div>
 
       <!-- Right: Page Controls & Actions -->

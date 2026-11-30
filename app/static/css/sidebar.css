@@ -2,6 +2,8 @@
 .sidebar {
   width: 360px;
   min-width: 320px;
+  flex-shrink: 0;
+  box-sizing: border-box;
   background-color: var(--bg-secondary);
   border-right: 1px solid var(--border-color);
   display: flex;
@@ -594,10 +596,13 @@
   align-items: center;
   gap: 8px;
   overflow: hidden;
+  flex: 1;
+  min-width: 0;
 }
 
 .doc-icon {
   font-size: 1.1rem;
+  flex-shrink: 0;
 }
 
 .doc-name {
@@ -607,7 +612,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 170px;
+  flex: 1;
+  min-width: 0;
 }
 
 .doc-actions {
@@ -731,6 +737,8 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 6px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .room-title {
@@ -740,7 +748,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 220px;
+  flex: 1;
+  min-width: 0;
 }
 
 .room-badge-active {

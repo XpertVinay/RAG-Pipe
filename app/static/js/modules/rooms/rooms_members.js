@@ -85,9 +85,10 @@
       } else {
         if (alertBox) {
           alertBox.style.display = 'block';
-          alertBox.style.background = 'rgba(16, 185, 129, 0.1)';
-          alertBox.style.borderLeftColor = '#10b981';
-          alertBox.style.color = '#34d399';
+          alertBox.style.background = 'rgba(16, 185, 129, 0.12)';
+          alertBox.style.borderLeft = '3px solid #10b981';
+          alertBox.style.color = 'var(--text-success, #059669)';
+          alertBox.style.fontWeight = '500';
           alertBox.innerHTML = '✅ No personal data (PII) breaches detected in this workspace.';
         }
         if (previewContainer) previewContainer.style.display = 'none';

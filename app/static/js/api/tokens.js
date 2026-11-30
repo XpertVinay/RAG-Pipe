@@ -16,6 +16,8 @@
   API.ACTIVE_ROOM_KEY = 'rag_active_room_id';
   API.DEVICE_ID_KEY = 'rag_device_id';
   API.DEVICE_FINGERPRINT_KEY = 'rag_device_fingerprint';
+  API.CSRF_COOKIE_KEY = 'rag_csrf_token';
+  API.CSRF_HEADER_NAME = 'X-CSRF-Token';
 
   // ---------------------------------------------------------------------------
   // Digital Device Fingerprint & Verified Device Token Architecture
@@ -144,6 +146,39 @@
     }
   };
 
+  API.getCsrfToken = function () {
+    const name = API.CSRF_COOKIE_KEY + '=';
+    const decodedCookie = decodeURIComponent(document.cookie);
+    const ca = decodedCookie.split(';');
+    for (let i = 0; i < ca.length; i++) {
+      let c = ca[i].trim();
+      if (c.indexOf(name) === 0) {
+        return c.substring(name.length, c.length);
+      }
+    }
+    const fallback = 'csrf_token=';
+    for (let i = 0; i < ca.length; i++) {
+      let c = ca[i].trim();
+      if (c.indexOf(fallback) === 0) {
+        return c.substring(fallback.length, c.length);
+      }
+    }
+    return null;
+  };
+
+  API.fetchCsrfToken = async function () {
+    try {
+      const res = await fetch('/api/v1/auth/csrf-token');
+      if (res.ok) {
+        const data = await res.json();
+        return data.csrf_token || API.getCsrfToken();
+      }
+    } catch (e) {
+      console.warn('[CSRF] Failed to fetch CSRF token:', e);
+    }
+    return API.getCsrfToken();
+  };
+
   API.clearAuthSession = function () {
     localStorage.removeItem(API.TOKEN_KEY);
     localStorage.removeItem(API.ID_TOKEN_KEY);
@@ -153,6 +188,8 @@
     localStorage.removeItem('rag_active_conv_id');
     document.cookie = 'access_token=; path=/; max-age=0; SameSite=Lax';
     document.cookie = 'token=; path=/; max-age=0; SameSite=Lax';
+    document.cookie = `${API.CSRF_COOKIE_KEY}=; path=/; max-age=0; SameSite=Lax`;
+    document.cookie = 'csrf_token=; path=/; max-age=0; SameSite=Lax';
     window.currentUser = null;
     window.dispatchEvent(new CustomEvent('auth:logout'));
   };

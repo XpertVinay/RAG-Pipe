@@ -153,6 +153,17 @@ class PostgresVectorStore:
 
         effective_batch_size = batch_size or getattr(settings, "EMBEDDING_BATCH_SIZE", 8)
         store = self._get_store()
+
+        # Invalidate cached LLM responses for any documents being indexed/updated
+        try:
+            from app.core.llm_cache import llm_response_cache
+            doc_ids_to_invalidate = {
+                (c.metadata or {}).get("document_id") for c in chunks if (c.metadata or {}).get("document_id")
+            }
+            for did in doc_ids_to_invalidate:
+                llm_response_cache.invalidate_document(str(did))
+        except Exception:
+            pass
         total = len(chunks)
         total_batches = (total + effective_batch_size - 1) // effective_batch_size
 
@@ -211,6 +222,17 @@ class PostgresVectorStore:
 
         effective_batch_size = batch_size or getattr(settings, "EMBEDDING_BATCH_SIZE", 8)
         store = self._get_store()
+
+        # Invalidate cached LLM responses for any documents being indexed/updated
+        try:
+            from app.core.llm_cache import llm_response_cache
+            doc_ids_to_invalidate = {
+                (c.metadata or {}).get("document_id") for c in chunks if (c.metadata or {}).get("document_id")
+            }
+            for did in doc_ids_to_invalidate:
+                llm_response_cache.invalidate_document(str(did))
+        except Exception:
+            pass
         total = len(chunks)
         total_batches = (total + effective_batch_size - 1) // effective_batch_size
 
@@ -267,6 +289,11 @@ class PostgresVectorStore:
 
     def delete_document(self, document_id: str, max_retries: int = 3) -> bool:
         """Delete all vectors associated with a specific document ID with retry resilience."""
+        try:
+            from app.core.llm_cache import llm_response_cache
+            llm_response_cache.invalidate_document(document_id)
+        except Exception:
+            pass
         for attempt in range(1, max_retries + 1):
             try:
                 if self.is_postgres:
@@ -454,6 +481,36 @@ class PostgresVectorStore:
     # Backwards-compatibility alias
     sync_from_sqlite = sync_from_database
 
+    def _search_with_cached_embedding(
+        self,
+        store: Any,
+        query: str,
+        k: int,
+        filter_dict: Optional[Dict[str, Any]],
+        is_pg: bool,
+    ) -> List[Tuple[LCDocument, float]]:
+        """Lookup or compute query embedding once via EmbeddingCache before searching vector store."""
+        from app.core.llm_cache import embedding_cache
+
+        prov = (settings.DEFAULT_EMBEDDING_PROVIDER or "ollama").lower()
+        model = (settings.DEFAULT_EMBEDDING_MODEL or "default").lower()
+        vector_method = "similarity_search_with_score_by_vector" if is_pg else "similarity_search_by_vector_with_relevance_scores"
+
+        if hasattr(store, vector_method):
+            vec = embedding_cache.get(prov, model, query)
+            if vec is None:
+                emb = getattr(store, "embeddings", None) or getattr(store, "_embedding_function", None)
+                if emb is not None and hasattr(emb, "embed_query"):
+                    vec = emb.embed_query(query)
+                    if isinstance(vec, list) and vec:
+                        embedding_cache.put(prov, model, query, vec)
+            if vec is not None:
+                return getattr(store, vector_method)(embedding=vec, k=k, filter=filter_dict)
+
+        if is_pg:
+            return store.similarity_search_with_score(query=query, k=k, filter=filter_dict)
+        return store.similarity_search_with_relevance_scores(query=query, k=k, filter=filter_dict)
+
     def similarity_search_with_score(
         self,
         query: str,
@@ -477,16 +534,12 @@ class PostgresVectorStore:
                         filter_dict = {"document_id": {"$in": document_ids}}
 
                 if self.is_postgres:
-                    results = store.similarity_search_with_score(
-                        query=query,
-                        k=k,
-                        filter=filter_dict,
+                    results = self._search_with_cached_embedding(
+                        store=store, query=query, k=k, filter_dict=filter_dict, is_pg=True
                     )
                 else:
-                    results = store.similarity_search_with_relevance_scores(
-                        query=query,
-                        k=k,
-                        filter=filter_dict,
+                    results = self._search_with_cached_embedding(
+                        store=store, query=query, k=k, filter_dict=filter_dict, is_pg=False
                     )
 
                 # Filter by similarity score threshold

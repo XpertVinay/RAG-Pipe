@@ -86,23 +86,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Mobile Drawer Navigation
-  mobileSidebarToggle?.addEventListener('click', RAG.utils?.openMobileSidebar);
-  sidebarCloseBtn?.addEventListener('click', RAG.utils?.closeMobileSidebar);
-  sidebarBackdrop?.addEventListener('click', RAG.utils?.closeMobileSidebar);
+  mobileSidebarToggle?.addEventListener('click', (e) => RAG.utils?.openMobileSidebar(e));
+  sidebarCloseBtn?.addEventListener('click', (e) => RAG.utils?.closeMobileSidebar(e));
+  sidebarBackdrop?.addEventListener('click', (e) => RAG.utils?.closeMobileSidebar(e));
 
-  // Universal Modal Backdrop Click & Escape Key Dismissal
-  const allModals = [
-    document.getElementById('auth-modal'),
-    document.getElementById('room-modal'),
-    document.getElementById('settings-modal'),
-    document.getElementById('citation-modal'),
-    document.getElementById('memory-modal'),
-    document.getElementById('delete-confirm-modal'),
-    document.getElementById('audit-modal'),
-    document.getElementById('agent-modal'),
-  ].filter(Boolean);
-
-  allModals.forEach((modal) => {
+  // Universal Modal Backdrop Click & Escape Key Dismissal for all Modals
+  document.querySelectorAll('.modal-overlay').forEach((modal) => {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) {
         if (modal.id === 'delete-confirm-modal' && RAG.utils?.closeConfirmModal) {
@@ -122,9 +111,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (RAG.utils?.closeConfirmModal) RAG.utils.closeConfirmModal();
         return;
       }
-      allModals.forEach((modal) => {
-        modal?.classList.remove('active');
-        modal?.classList.remove('open');
+      document.querySelectorAll('.modal-overlay').forEach((modal) => {
+        modal.classList.remove('active');
+        modal.classList.remove('open');
       });
       if (RAG.utils?.closeMobileSidebar) RAG.utils.closeMobileSidebar();
     }
@@ -168,11 +157,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (RAG.settings?.init) RAG.settings.init();
   if (RAG.history?.init) RAG.history.init();
   if (RAG.chat?.init) RAG.chat.init();
+  if (RAG.views?.init) RAG.views.init();
 
   // Initial Boot Data Ingestion
   if (RAG.auth?.updateAuthUI) RAG.auth.updateAuthUI();
   if (RAG.settings?.loadSettings) RAG.settings.loadSettings();
   if (RAG.documents?.loadDocuments) RAG.documents.loadDocuments();
+  if (RAG.views?.renderVaultViewCards) RAG.views.renderVaultViewCards();
   if (RAG.rooms?.loadRooms) {
     RAG.rooms.loadRooms();
   } else {
@@ -189,6 +180,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   RAG.app = {
     switchSidebarTab,
+    switchView: RAG.views?.switchView,
   };
   window.switchSidebarTab = switchSidebarTab;
+  if (RAG.views?.switchView) window.switchView = RAG.views.switchView;
 });

@@ -43,10 +43,13 @@ const CSS_SOURCES = [
   'css/variables.css',
   'css/sidebar.css',
   'css/chat.css',
+  'css/workstation.css',
+  'css/evidence_panel.css',
+  'css/views.css',
   'css/modals.css',
-  'css/responsive.css',
-  'css/app.css',
   'css/audit_risk.css',
+  'css/app.css',
+  'css/responsive.css',
   'css/theme.css',
 ];
 
@@ -83,6 +86,8 @@ const JS_SOURCES = [
   'js/modules/chat.js',
   'js/modules/agents.js',
   'js/modules/audit_risk.js',
+  'js/modules/call_workspace.js',
+  'js/modules/view_manager.js',
   'js/modules/theme.js',
   'js/app.js',
 ];

@@ -40,6 +40,14 @@ class RateLimiter:
         self._clients: Dict[str, List[float]] = defaultdict(list)
         # Outer IP flood breaker: client_ip -> [timestamps]
         self._ip_buckets: Dict[str, List[float]] = defaultdict(list)
+        self._call_count: int = 0
+
+    def _prune_stale_buckets(self, window_start: float) -> None:
+        """Periodically remove expired identity/IP keys to bound memory on long-running VPS."""
+        for k in [k for k, ts in self._clients.items() if not ts or ts[-1] <= window_start]:
+            del self._clients[k]
+        for k in [k for k, ts in self._ip_buckets.items() if not ts or ts[-1] <= window_start]:
+            del self._ip_buckets[k]
 
     def _resolve_identity(self, request: Request) -> Tuple[str, str]:
         """Resolve (identity_key, client_ip) with verified precedence."""
@@ -140,6 +148,10 @@ class RateLimiter:
         self._clients[identity_key].append(now)
         if client_ip != "unknown":
             self._ip_buckets[client_ip].append(now)
+
+        self._call_count += 1
+        if self._call_count % 250 == 0:
+            self._prune_stale_buckets(window_start)
 
     def reset(self) -> None:
         """Reset internal rate limit tracking (useful for unit tests)."""

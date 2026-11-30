@@ -1,5 +1,6 @@
 /**
- * Realtime Proof Evidence Inspector Modal & Document Landing Controller
+ * Realtime Proof Evidence Inspector Modal & Dual-Mode Workstation Controller
+ * Dual-Mode: Persistent Desktop Column (>=1200px) & Mobile Sliding Drawer (<1200px)
  */
 (function (global) {
   'use strict';
@@ -21,52 +22,149 @@
 
   function updateEvidenceViewMode(mode) {
     const citationModalBody = document.getElementById('citation-modal-body');
-    const evidenceTabSplit = document.getElementById('evidence-tab-split');
-    const evidenceTabHighlights = document.getElementById('evidence-tab-highlights');
-    const evidenceTabDocument = document.getElementById('evidence-tab-document');
+    const evidencePanelBody = document.getElementById('evidence-panel-body');
+    const evidenceDrawerBody = document.getElementById('evidence-drawer-body');
 
     activeEvidenceState.viewMode = mode;
-    if (citationModalBody) {
-      citationModalBody.className = `evidence-modal-body view-${mode}`;
-    }
-    [evidenceTabSplit, evidenceTabHighlights, evidenceTabDocument].forEach((btn) => {
-      if (btn) btn.classList.remove('active');
+    const allBodies = [citationModalBody, evidencePanelBody, evidenceDrawerBody].filter(Boolean);
+
+    allBodies.forEach((body) => {
+      body.classList.remove('view-split', 'view-highlights', 'view-document');
+      body.classList.add(`view-${mode}`);
+
+      const linesPane = body.querySelector('.evidence-lines-pane');
+      const docPane = body.querySelector('.evidence-doc-pane');
+
+      if (mode === 'document') {
+        if (linesPane) {
+          linesPane.style.setProperty('display', 'none', 'important');
+        }
+        if (docPane) {
+          docPane.style.setProperty('display', 'flex', 'important');
+          docPane.style.setProperty('flex', '1 1 100%', 'important');
+          docPane.style.setProperty('width', '100%', 'important');
+          docPane.style.setProperty('height', '100%', 'important');
+          docPane.style.setProperty('min-height', '100%', 'important');
+          docPane.style.setProperty('max-height', 'none', 'important');
+          const iframe = docPane.querySelector('iframe, .evidence-pdf-frame');
+          if (iframe) {
+            iframe.style.setProperty('display', 'block', 'important');
+            iframe.style.setProperty('width', '100%', 'important');
+            iframe.style.setProperty('height', '100%', 'important');
+            iframe.style.setProperty('min-height', '100%', 'important');
+          }
+        }
+      } else if (mode === 'highlights') {
+        if (linesPane) {
+          linesPane.style.setProperty('display', 'flex', 'important');
+          linesPane.style.setProperty('flex', '1 1 100%', 'important');
+          linesPane.style.setProperty('width', '100%', 'important');
+          linesPane.style.setProperty('height', '100%', 'important');
+          linesPane.style.setProperty('min-height', '100%', 'important');
+          linesPane.style.setProperty('max-height', 'none', 'important');
+        }
+        if (docPane) {
+          docPane.style.setProperty('display', 'none', 'important');
+        }
+      } else if (mode === 'split') {
+        if (linesPane) {
+          linesPane.style.setProperty('display', 'flex', 'important');
+          linesPane.style.setProperty('flex', '1 1 50%', 'important');
+          linesPane.style.setProperty('width', '100%', 'important');
+          linesPane.style.setProperty('height', '50%', 'important');
+          linesPane.style.setProperty('max-height', '50%', 'important');
+        }
+        if (docPane) {
+          docPane.style.setProperty('display', 'flex', 'important');
+          docPane.style.setProperty('flex', '1 1 50%', 'important');
+          docPane.style.setProperty('width', '100%', 'important');
+          docPane.style.setProperty('height', '50%', 'important');
+          docPane.style.setProperty('max-height', '50%', 'important');
+          const iframe = docPane.querySelector('iframe, .evidence-pdf-frame');
+          if (iframe) {
+            iframe.style.setProperty('display', 'block', 'important');
+            iframe.style.setProperty('width', '100%', 'important');
+            iframe.style.setProperty('height', '100%', 'important');
+            iframe.style.setProperty('min-height', '100%', 'important');
+          }
+        }
+      }
     });
-    if (mode === 'split' && evidenceTabSplit) evidenceTabSplit.classList.add('active');
-    if (mode === 'highlights' && evidenceTabHighlights) evidenceTabHighlights.classList.add('active');
-    if (mode === 'document' && evidenceTabDocument) evidenceTabDocument.classList.add('active');
+
+    document.querySelectorAll('.evidence-tab-btn').forEach((btn) => {
+      btn.classList.remove('active');
+    });
+
+    if (mode === 'split') {
+      document.querySelectorAll('#evidence-tab-split, [data-evidence-tab="split"]').forEach((btn) => btn.classList.add('active'));
+    } else if (mode === 'highlights') {
+      document.querySelectorAll('#evidence-tab-highlights, [data-evidence-tab="highlights"]').forEach((btn) => btn.classList.add('active'));
+    } else if (mode === 'document') {
+      document.querySelectorAll('#evidence-tab-document, [data-evidence-tab="document"]').forEach((btn) => btn.classList.add('active'));
+    }
+  }
+
+  function openDrawer() {
+    const drawer = document.getElementById('evidence-drawer');
+    const backdrop = document.getElementById('evidence-drawer-backdrop');
+    drawer?.classList.add('open');
+    backdrop?.classList.add('open');
+  }
+
+  function closeDrawer() {
+    const drawer = document.getElementById('evidence-drawer');
+    const backdrop = document.getElementById('evidence-drawer-backdrop');
+    drawer?.classList.remove('open');
+    backdrop?.classList.remove('open');
   }
 
   async function fetchAndRenderEvidence(docId, page, chunkId, query) {
     const citationModalBody = document.getElementById('citation-modal-body');
-    const evidencePageDisplay = document.getElementById('evidence-page-display');
-    const evidencePrevPageBtn = document.getElementById('evidence-prev-page-btn');
-    const evidenceNextPageBtn = document.getElementById('evidence-next-page-btn');
-    const evidenceOpenFileBtn = document.getElementById('evidence-open-file-btn');
-    const evidenceMetaText = document.getElementById('evidence-meta-text');
+    const evidencePanelBody = document.getElementById('evidence-panel-body');
+    const evidenceDrawerBody = document.getElementById('evidence-drawer-body');
 
-    if (!docId || !citationModalBody) return;
-    citationModalBody.innerHTML = `
-      <div class="evidence-loading-spinner">
+    const evidencePageDisplay = document.getElementById('evidence-page-display');
+    const drawerPageDisplay = document.getElementById('drawer-page-display');
+    const evidencePrevPageBtn = document.getElementById('evidence-prev-page-btn');
+    const drawerPrevPageBtn = document.getElementById('drawer-prev-page-btn');
+    const evidenceNextPageBtn = document.getElementById('evidence-next-page-btn');
+    const drawerNextPageBtn = document.getElementById('drawer-next-page-btn');
+    const evidenceOpenFileBtn = document.getElementById('evidence-open-file-btn');
+    const drawerOpenFileBtn = document.getElementById('drawer-open-file-btn');
+    const evidenceMetaText = document.getElementById('evidence-meta-text');
+    const drawerMetaText = document.getElementById('drawer-meta-text');
+
+    if (!docId) return;
+
+    const loadingHtml = `
+      <div class="evidence-loading-spinner" style="display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px; color: var(--accent-cyan); font-size: 13px;">
         <span>⚡</span>
         <span>Loading document evidence from page ${page}...</span>
       </div>
     `;
+
+    [citationModalBody, evidencePanelBody, evidenceDrawerBody].forEach((target) => {
+      if (target) target.innerHTML = loadingHtml;
+    });
 
     try {
       const data = await API.getDocumentEvidence(docId, page, chunkId, query);
       activeEvidenceState.currentPage = data.page;
       activeEvidenceState.totalPages = data.total_pages || 1;
 
-      if (evidencePageDisplay) {
-        evidencePageDisplay.textContent = `Page ${data.page} / ${data.total_pages || 1}`;
-      }
-      if (evidencePrevPageBtn) {
-        evidencePrevPageBtn.disabled = data.page <= 1;
-      }
-      if (evidenceNextPageBtn) {
-        evidenceNextPageBtn.disabled = data.page >= data.total_pages;
-      }
+      const pageText = `Page ${data.page} / ${data.total_pages || 1}`;
+      if (evidencePageDisplay) evidencePageDisplay.textContent = pageText;
+      if (drawerPageDisplay) drawerPageDisplay.textContent = pageText;
+
+      const isFirstPage = data.page <= 1;
+      const isLastPage = data.page >= data.total_pages;
+
+      [evidencePrevPageBtn, drawerPrevPageBtn].forEach((btn) => {
+        if (btn) btn.disabled = isFirstPage;
+      });
+      [evidenceNextPageBtn, drawerNextPageBtn].forEach((btn) => {
+        if (btn) btn.disabled = isLastPage;
+      });
 
       const token = API.getAccessToken();
       const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
@@ -75,10 +173,16 @@
 
       if (evidenceOpenFileBtn) {
         evidenceOpenFileBtn.href = baseFileUrl;
+        evidenceOpenFileBtn.style.display = 'inline-flex';
       }
-      if (evidenceMetaText) {
-        evidenceMetaText.textContent = `Page ${data.page} of ${data.total_pages || 1} • Chunk ${data.chunk_id || 'N/A'}`;
+      if (drawerOpenFileBtn) {
+        drawerOpenFileBtn.href = baseFileUrl;
+        drawerOpenFileBtn.style.display = 'inline-flex';
       }
+
+      const metaStr = `Page ${data.page} of ${data.total_pages || 1} • Chunk ${data.chunk_id || 'N/A'}`;
+      if (evidenceMetaText) evidenceMetaText.textContent = metaStr;
+      if (drawerMetaText) drawerMetaText.textContent = metaStr;
 
       const matchedLines = (data.highlight_lines || []).filter((l) => l.is_match);
       const matchCount = matchedLines.length;
@@ -86,20 +190,25 @@
       const linesHtml = (data.highlight_lines || [])
         .map((l) => {
           const matchClass = l.is_match ? 'matched-line' : '';
-          let displayText = RAG.utils.escapeHtml(l.text || ' ');
+          // Clean carriage returns, form feeds, or control characters to prevent overlapping text in pre-wrap
+          const cleanText = (l.text || ' ').replace(/\r\n?|\r|\f/g, ' ').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+          let displayText = RAG.utils.escapeHtml(cleanText);
 
           if (l.is_match && query) {
             const tokens = query.toLowerCase().match(/\w{4,}/g) || [];
             tokens.forEach((tok) => {
-              const regex = new RegExp(`(${tok})`, 'gi');
-              displayText = displayText.replace(regex, '<mark>$1</mark>');
+              try {
+                const escapedTok = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const regex = new RegExp(`(${escapedTok})`, 'gi');
+                displayText = displayText.replace(regex, '<mark>$1</mark>');
+              } catch (_) {}
             });
           }
 
           return `
             <div class="doc-line-row ${matchClass}" id="doc-line-${l.line_number}">
-              <span class="doc-line-num">${l.line_number}</span>
-              <span class="doc-line-text">${displayText}</span>
+              <span class="line-num doc-line-num">${l.line_number}</span>
+              <span class="line-text doc-line-text">${displayText}</span>
             </div>
           `;
         })
@@ -114,7 +223,7 @@
             </div>
             ${
               matchCount > 0
-                ? `<button class="evidence-jump-btn" onclick="document.querySelector('.matched-line')?.scrollIntoView({ behavior: 'smooth', block: 'center' })">⚡ Jump to Match</button>`
+                ? `<button type="button" class="evidence-jump-btn" onclick="document.querySelectorAll('.matched-line').forEach(el => el.scrollIntoView({ behavior: 'smooth', block: 'center' }))">⚡ Jump to Match</button>`
                 : ''
             }
           </div>
@@ -131,43 +240,47 @@
             isPdf
               ? `<iframe src="${livePdfUrl}" class="evidence-pdf-frame" title="Live Document Proof"></iframe>`
               : `
-              <div class="evidence-fallback-message">
-                <span style="font-size: 2rem;">📄</span>
+              <div class="evidence-fallback-message" style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; padding: 24px; text-align: center;">
+                <span style="font-size: 2rem; margin-bottom: 8px;">📄</span>
                 <strong>Document Preview: ${RAG.utils.escapeHtml(data.filename)}</strong>
-                <p style="font-size: 0.8rem; max-width: 320px;">Use the Highlighted Source Lines pane on the left for exact matched line attribution.</p>
-                <a href="${baseFileUrl}" target="_blank" class="btn btn-primary" style="font-size: 0.78rem;">Open Full Document</a>
+                <p style="font-size: 0.8rem; max-width: 320px; color: var(--text-muted); margin: 6px 0 12px;">Use the Highlighted Source Lines pane for exact matched line attribution.</p>
+                <a href="${baseFileUrl}" target="_blank" class="btn btn-primary" style="font-size: 0.78rem; padding: 6px 12px; background: var(--accent-gradient); color: #070a13; border: none; border-radius: 6px; text-decoration: none;">Open Full Document</a>
               </div>
             `
           }
         </div>
       `;
 
-      citationModalBody.innerHTML = leftPaneHtml + rightPaneHtml;
+      const combinedHtml = leftPaneHtml + rightPaneHtml;
+
+      [citationModalBody, evidencePanelBody, evidenceDrawerBody].forEach((target) => {
+        if (target) {
+          target.innerHTML = combinedHtml;
+        }
+      });
+
       updateEvidenceViewMode(activeEvidenceState.viewMode);
 
       setTimeout(() => {
-        const firstMatch = citationModalBody.querySelector('.matched-line');
+        const firstMatch = document.querySelector('.matched-line');
         if (firstMatch) {
           firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }, 150);
     } catch (err) {
-      citationModalBody.innerHTML = `
-        <div style="padding: 30px; text-align: center; color: var(--accent-danger);">
+      const errorHtml = `
+        <div style="padding: 30px; text-align: center; color: var(--status-failed);">
           <p>Failed to load realtime document evidence: ${RAG.utils.escapeHtml(err.message)}</p>
         </div>
       `;
+      [citationModalBody, evidencePanelBody, evidenceDrawerBody].forEach((target) => {
+        if (target) target.innerHTML = errorHtml;
+      });
     }
   }
 
   function renderEvidenceInspector(c, allCitations, query, activeIndex = 0) {
-    const citationModal = document.getElementById('citation-modal');
-    const evidenceFilename = document.getElementById('evidence-filename');
-    const evidenceScoreBadge = document.getElementById('evidence-score-badge');
-    const evidenceMetaText = document.getElementById('evidence-meta-text');
-    const evidenceOpenFileBtn = document.getElementById('evidence-open-file-btn');
-    const evidenceCitationsBar = document.getElementById('evidence-citations-bar');
-    const evidenceCitationsList = document.getElementById('evidence-citations-list');
+    const isDesktop = window.innerWidth >= 1200;
 
     activeEvidenceState.docId = c.document_id;
     activeEvidenceState.filename = c.filename;
@@ -177,46 +290,98 @@
     activeEvidenceState.allCitations = Array.isArray(allCitations) && allCitations.length > 0 ? allCitations : [c];
     activeEvidenceState.activeCitationIndex = activeIndex;
 
+    const matchPct = Math.round((c.relevance_score || 0) * 100);
+    const scoreText = `${matchPct}% match`;
+
+    // 1. Update Desktop Panel Header
+    const evidenceFilename = document.getElementById('evidence-filename');
+    const evidenceScoreBadge = document.getElementById('evidence-score-badge');
+    const evidenceMetaText = document.getElementById('evidence-meta-text');
+    const evidencePanel = document.getElementById('evidence-panel');
+
     if (evidenceFilename) evidenceFilename.textContent = c.filename;
     if (evidenceScoreBadge) {
-      const matchPct = Math.round((c.relevance_score || 0) * 100);
-      evidenceScoreBadge.textContent = `${matchPct}% Match`;
+      evidenceScoreBadge.textContent = scoreText;
+      evidenceScoreBadge.style.display = 'inline-flex';
+      evidenceScoreBadge.className = `evidence-score-pill ${matchPct >= 70 ? '' : matchPct >= 50 ? 'score-mid' : 'score-low'}`;
     }
     if (evidenceMetaText) {
       evidenceMetaText.textContent = `Page ${c.page || 1} • Chunk ${c.chunk_id || 'N/A'}`;
     }
-    if (evidenceOpenFileBtn) {
-      const token = API.getAccessToken();
-      const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
-      evidenceOpenFileBtn.href = `/api/documents/${c.document_id}/file${tokenParam}#page=${c.page || 1}`;
+
+    // 2. Update Mobile Drawer Header
+    const drawerFilename = document.getElementById('drawer-filename');
+    const drawerScoreBadge = document.getElementById('drawer-score-badge');
+    const drawerMetaText = document.getElementById('drawer-meta-text');
+
+    if (drawerFilename) drawerFilename.textContent = c.filename;
+    if (drawerScoreBadge) {
+      drawerScoreBadge.textContent = scoreText;
+      drawerScoreBadge.style.display = 'inline-flex';
+      drawerScoreBadge.className = `evidence-score-pill ${matchPct >= 70 ? '' : matchPct >= 50 ? 'score-mid' : 'score-low'}`;
+    }
+    if (drawerMetaText) {
+      drawerMetaText.textContent = `Page ${c.page || 1} • Chunk ${c.chunk_id || 'N/A'}`;
     }
 
-    if (evidenceCitationsBar && evidenceCitationsList) {
-      if (activeEvidenceState.allCitations.length > 1) {
+    // 3. Update Citations Selector Bars
+    const evidenceCitationsBar = document.getElementById('evidence-citations-bar');
+    const evidenceCitationsList = document.getElementById('evidence-citations-list');
+    const drawerCitationsBar = document.getElementById('drawer-citations-bar');
+    const drawerCitationsList = document.getElementById('drawer-citations-list');
+
+    const renderChipsHtml = () => {
+      return activeEvidenceState.allCitations
+        .map((item, idx) => {
+          const isActive = idx === activeIndex ? 'active' : '';
+          return `
+            <button class="evidence-nav-chip ${isActive}" onclick="window.renderEvidenceInspector(window.__activeEvidenceList[${idx}], window.__activeEvidenceList, '${RAG.utils.escapeHtml(activeEvidenceState.query).replace(/'/g, "\\'")}', ${idx})">
+              <span>[${idx + 1}]</span>
+              <span>${RAG.utils.escapeHtml(item.filename)}</span>
+              <span>p.${item.page || 1}</span>
+            </button>
+          `;
+        })
+        .join('');
+    };
+
+    if (activeEvidenceState.allCitations.length > 1) {
+      global.__activeEvidenceList = activeEvidenceState.allCitations;
+      const chipsHtml = renderChipsHtml();
+      if (evidenceCitationsBar && evidenceCitationsList) {
         evidenceCitationsBar.style.display = 'flex';
-        evidenceCitationsList.innerHTML = activeEvidenceState.allCitations
-          .map((item, idx) => {
-            const isActive = idx === activeIndex ? 'active' : '';
-            return `
-              <button class="evidence-nav-chip ${isActive}" onclick="window.renderEvidenceInspector(window.__activeEvidenceList[${idx}], window.__activeEvidenceList, '${RAG.utils.escapeHtml(activeEvidenceState.query).replace(/'/g, "\\'")}', ${idx})">
-                <span>[${idx + 1}]</span>
-                <span>${RAG.utils.escapeHtml(item.filename)}</span>
-                <span>p.${item.page || 1}</span>
-              </button>
-            `;
-          })
-          .join('');
-        global.__activeEvidenceList = activeEvidenceState.allCitations;
-      } else {
-        evidenceCitationsBar.style.display = 'none';
+        evidenceCitationsList.innerHTML = chipsHtml;
       }
+      if (drawerCitationsBar && drawerCitationsList) {
+        drawerCitationsBar.style.display = 'flex';
+        drawerCitationsList.innerHTML = chipsHtml;
+      }
+    } else {
+      if (evidenceCitationsBar) evidenceCitationsBar.style.display = 'none';
+      if (drawerCitationsBar) drawerCitationsBar.style.display = 'none';
     }
 
-    if (window.innerWidth <= 768 && activeEvidenceState.viewMode === 'split') {
+    // 4. Force Highlights view on mobile/tablet screens to prevent horizontal overflow
+    if (window.innerWidth < 1200 && activeEvidenceState.viewMode === 'split') {
       updateEvidenceViewMode('highlights');
     }
 
-    citationModal?.classList.add('active');
+    // 5. Route display to Desktop Panel or Mobile Drawer
+    if (isDesktop) {
+      if (evidencePanel) {
+        evidencePanel.classList.remove('workstation-right-collapsed');
+        evidencePanel.style.display = 'flex';
+      }
+    } else {
+      openDrawer();
+    }
+
+    // Also support fallback citation modal if present and open
+    const citationModal = document.getElementById('citation-modal');
+    if (citationModal && citationModal.classList.contains('active')) {
+      citationModal.classList.add('active');
+    }
+
     fetchAndRenderEvidence(
       activeEvidenceState.docId,
       activeEvidenceState.currentPage,
@@ -235,23 +400,34 @@
   }
 
   function showCitationModal(c) {
-    renderEvidenceInspector(c, [c], RAG.state.lastUserQuery || '', 0);
+    renderEvidenceInspector(c, [c], RAG.state?.lastUserQuery || '', 0);
   }
 
   function initEvidenceListeners() {
-    const evidenceTabSplit = document.getElementById('evidence-tab-split');
-    const evidenceTabHighlights = document.getElementById('evidence-tab-highlights');
-    const evidenceTabDocument = document.getElementById('evidence-tab-document');
     const evidencePrevPageBtn = document.getElementById('evidence-prev-page-btn');
     const evidenceNextPageBtn = document.getElementById('evidence-next-page-btn');
+    const drawerPrevPageBtn = document.getElementById('drawer-prev-page-btn');
+    const drawerNextPageBtn = document.getElementById('drawer-next-page-btn');
+
+    const drawerCloseBtn = document.getElementById('drawer-close-btn');
+    const drawerBackdrop = document.getElementById('evidence-drawer-backdrop');
+    const evidenceCollapseBtn = document.getElementById('evidence-collapse-btn');
     const closeCitationBtn = document.getElementById('close-citation-btn');
     const citationModal = document.getElementById('citation-modal');
 
-    evidenceTabSplit?.addEventListener('click', () => updateEvidenceViewMode('split'));
-    evidenceTabHighlights?.addEventListener('click', () => updateEvidenceViewMode('highlights'));
-    evidenceTabDocument?.addEventListener('click', () => updateEvidenceViewMode('document'));
+    // View mode switches - support all split / highlights / document buttons across panel & modal
+    document.querySelectorAll('#evidence-tab-split').forEach((btn) => {
+      btn.addEventListener('click', () => updateEvidenceViewMode('split'));
+    });
+    document.querySelectorAll('#evidence-tab-highlights').forEach((btn) => {
+      btn.addEventListener('click', () => updateEvidenceViewMode('highlights'));
+    });
+    document.querySelectorAll('#evidence-tab-document').forEach((btn) => {
+      btn.addEventListener('click', () => updateEvidenceViewMode('document'));
+    });
 
-    evidencePrevPageBtn?.addEventListener('click', () => {
+    // Pagination handlers
+    const handlePrev = () => {
       if (activeEvidenceState.currentPage > 1) {
         activeEvidenceState.currentPage--;
         fetchAndRenderEvidence(
@@ -261,9 +437,9 @@
           activeEvidenceState.query
         );
       }
-    });
+    };
 
-    evidenceNextPageBtn?.addEventListener('click', () => {
+    const handleNext = () => {
       if (activeEvidenceState.currentPage < activeEvidenceState.totalPages) {
         activeEvidenceState.currentPage++;
         fetchAndRenderEvidence(
@@ -273,9 +449,43 @@
           activeEvidenceState.query
         );
       }
+    };
+
+    evidencePrevPageBtn?.addEventListener('click', handlePrev);
+    drawerPrevPageBtn?.addEventListener('click', handlePrev);
+    evidenceNextPageBtn?.addEventListener('click', handleNext);
+    drawerNextPageBtn?.addEventListener('click', handleNext);
+
+    // Close and Collapse triggers
+    drawerCloseBtn?.addEventListener('click', closeDrawer);
+    drawerBackdrop?.addEventListener('click', closeDrawer);
+
+    evidenceCollapseBtn?.addEventListener('click', () => {
+      const panel = document.getElementById('evidence-panel');
+      panel?.classList.add('workstation-right-collapsed');
     });
 
-    closeCitationBtn?.addEventListener('click', () => citationModal?.classList.remove('active'));
+    closeCitationBtn?.addEventListener('click', () => {
+      citationModal?.classList.remove('active');
+    });
+
+    // Mobile Swipe / Touch Drag handle
+    const drawerHandleZone = document.getElementById('drawer-handle-zone');
+    if (drawerHandleZone) {
+      let startY = 0;
+      drawerHandleZone.addEventListener('touchstart', (e) => {
+        startY = e.touches[0].clientY;
+      }, { passive: true });
+
+      drawerHandleZone.addEventListener('touchmove', (e) => {
+        const currentY = e.touches[0].clientY;
+        if (currentY - startY > 60) {
+          closeDrawer();
+        }
+      }, { passive: true });
+
+      drawerHandleZone.addEventListener('click', closeDrawer);
+    }
   }
 
   RAG.evidence = {
@@ -284,10 +494,13 @@
     openEvidenceModal,
     showCitationModal,
     updateEvidenceViewMode,
+    openDrawer,
+    closeDrawer,
     init: initEvidenceListeners,
   };
 
   global.renderEvidenceInspector = renderEvidenceInspector;
   global.openEvidenceModal = openEvidenceModal;
   global.showCitationModal = showCitationModal;
+  global.updateEvidenceViewMode = updateEvidenceViewMode;
 })(window);

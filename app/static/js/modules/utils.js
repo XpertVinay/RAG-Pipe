@@ -189,7 +189,8 @@
   }
 
   // Mobile Navigation Drawer Helpers
-  function openMobileSidebar() {
+  function openMobileSidebar(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
     sidebar?.classList.add('open');
@@ -197,7 +198,8 @@
     document.body.classList.add('sidebar-drawer-open');
   }
 
-  function closeMobileSidebar() {
+  function closeMobileSidebar(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
     const sidebar = document.getElementById('sidebar');
     const backdrop = document.getElementById('sidebar-backdrop');
     sidebar?.classList.remove('open');

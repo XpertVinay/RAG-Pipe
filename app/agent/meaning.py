@@ -111,6 +111,37 @@ INTENT_PRIORITY_ORDER = [
     ),
 ]
 
+# Patterns explicitly signifying the user requires workspace/room documents or uploaded files
+REQUIRES_DOC_PATTERNS = [
+    r"\b(secret code|confidential code|passcode|nda|contract clause|my invoice|my bill|my statement|page \d+|section \d+)\b",
+    r"\b(uploaded|attached|scoped|workspace|room)\s+(file|files|document|documents|pdf|data|agreement|contract|paper|notes|text)\b",
+    r"\b(in|from|of|about)\s+(the\s+)?(uploaded|attached|scoped|room|workspace)\s+(file|files|document|documents|data)\b",
+    r"\b(in|from)\s+this\s+room\b",
+    r"\b(this|the)\s+room('s)?\s+(document|documents|file|files|data)\b",
+    r"\b(what is the secret|what's the secret|read the attached|summarize the attached|summarize the uploaded|in the uploaded|from the uploaded)\b",
+    r"\b(according\s+to|based\s+on|as\s+per|from|in|referencing)\s+(the\s+)?(document|documents|file|files|pdf|attachment)\b",
+    r"\b(summarize|summary|overview|explain|describe)\s+.*?\b(document|documents|file|files|room|workspace)\b",
+]
+
+# Meta-query vocabulary that refers to document query instructions rather than document topical content
+META_QUERY_TOKENS = {
+    "summarize", "summaries", "summary", "overview", "key", "concept", "concepts",
+    "point", "points", "takeaway", "takeaways", "uploaded", "upload", "document",
+    "documents", "doc", "docs", "file", "files", "room", "workspace", "attached",
+    "content", "contents", "explain", "describe", "discuss", "detail", "details",
+    "brief", "briefing", "highlight", "highlights", "recap", "all", "information",
+    "info", "give", "tell", "show", "read", "find", "main", "core", "theme",
+    "themes", "topic", "topics", "idea", "ideas", "please", "help"
+}
+
+
+def is_documentation_required(query: str) -> bool:
+    """Determine whether a query explicitly demands uploaded, attached, or room-scoped document content."""
+    if not query:
+        return False
+    q_lower = query.lower()
+    return any(re.search(pat, q_lower) for pat in REQUIRES_DOC_PATTERNS)
+
 
 def extract_meaning_query(query: str) -> Tuple[str, List[str]]:
     """Extract a concentrated semantic search query and key concepts from raw user query.
@@ -201,11 +232,12 @@ def analyze_query_meaning(query: str) -> MeaningProfile:
             role_description="You are an Executive Intelligence Analyst distilling complex document context into actionable high-signal insights.",
             semantic_focus="Executive-level summary, essential thematic takeaways, and structured briefings.",
             directives=[
-                "Distill the core findings, decisions, and essential facts from the context with zero fluff.",
-                "Organize insights into an 'Executive Summary' followed by thematic bullet points.",
-                "Preserve critical metrics, dates, and quantitative figures without diluting them.",
+                "Provide an in-depth, thorough, and well-structured executive summary covering all key concepts, main points, and thematic details found in the context.",
+                "Organize insights into an 'Executive Summary' followed by a comprehensive, in-depth breakdown of key concepts and themes.",
+                "Thoroughly explain each concept and point in detail with substantive context rather than giving overly brief or truncated bullet points.",
+                "Preserve critical metrics, dates, quantitative data, technical specifications, and citations without diluting them.",
             ],
-            formatting_instructions="Structure with bold key takeaways, concise bullet points, and an upfront summary paragraph.",
+            formatting_instructions="Structure with bold key takeaways, comprehensive detailed sections with descriptive headers, and an upfront Executive Summary.",
             meaning_query=meaning_query,
             key_concepts=key_concepts,
         )
@@ -343,6 +375,7 @@ def build_meaning_aligned_grounded_prompt(
 2. If the context does not contain enough information to fully or accurately answer the question, clearly state: "The provided documents do not contain sufficient information to answer this question."
 3. Do NOT extrapolate, hallucinate, assume facts, or invent external references.
 4. When stating facts, reference the document name or section naturally.
+5. Provide a thorough, comprehensive, and well-structured answer explaining the concepts and points in depth. Do not give truncated, incomplete, or overly brief responses.
 
 ### TOPIC INTEGRITY & FOCUS DIRECTIVE:
 Focus exclusively on the latest user question. If prior conversation turns or memories discussed an unrelated topic, do NOT bring or mention those past topics into this answer unless explicitly requested by the user.

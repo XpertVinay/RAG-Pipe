@@ -1,17 +1,17 @@
 <!-- Compact Memory Evaluation Modal (Quick context inspection for next chats & rooms) -->
-<div id="compact-memory-modal" class="modal-overlay">
-  <div class="modal-card" style="max-width: 620px;">
+<div id="compact-memory-modal" class="modal-overlay" aria-hidden="true" role="dialog" aria-labelledby="compact-memory-modal-title">
+  <div class="modal-card modal-card-compact-memory modal-card-structured">
     <div class="modal-header">
-      <h3 style="display: flex; align-items: center; gap: 8px;">
-        <span>🧠</span>
+      <h3 id="compact-memory-modal-title" style="display: flex; align-items: center; gap: 8px; font-size: 1.05rem; font-weight: 600; margin: 0;">
+        <span style="font-size: 1.2rem;">🧠</span>
         <span>Compact Memory Evaluation</span>
       </h3>
-      <button id="close-compact-memory-btn" class="modal-close">&times;</button>
+      <button id="close-compact-memory-btn" class="modal-close" type="button" aria-label="Close dialog">&times;</button>
     </div>
 
-    <div style="padding: 16px 0; max-height: 75vh; overflow-y: auto;">
+    <div class="modal-body">
       <!-- Compaction Metrics Ribbon -->
-      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px;">
+      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
         <div style="background: var(--bg-tertiary); padding: 10px; border-radius: var(--radius-md); border: 1px solid var(--border-color); text-align: center;">
           <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Raw Volume</div>
           <div id="eval-raw-tokens" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">0 tok</div>
@@ -31,7 +31,7 @@
       </div>
 
       <!-- Compact Semantic Synthesis Card -->
-      <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px; margin-bottom: 16px;">
+      <div style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 14px;">
         <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
           <span>High-Density Semantic Synthesis</span>
           <span class="badge-pill" style="font-size: 0.62rem; background: rgba(56, 189, 248, 0.15); color: #38bdf8;">Prompt-Ready</span>
@@ -42,12 +42,12 @@
       </div>
 
       <!-- Short-Term Memory (STM) Active Focus -->
-      <div style="margin-bottom: 16px;">
+      <div>
         <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
           <span>Short-Term Working Memory (Active Goals &amp; Inquiries)</span>
           <span id="eval-stm-count" class="badge-pill" style="font-size: 0.62rem; background: rgba(99, 102, 241, 0.15); color: #818cf8;">0 items</span>
         </div>
-        <div id="eval-stm-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto;">
+        <div id="eval-stm-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 6px;">
           <!-- Injected via JS -->
         </div>
       </div>
@@ -58,14 +58,15 @@
           <span>Long-Term Memory (User Preferences &amp; Constraints)</span>
           <span id="eval-ltm-count" class="badge-pill" style="font-size: 0.62rem; background: rgba(16, 185, 129, 0.15); color: #34d399;">0 items</span>
         </div>
-        <div id="eval-ltm-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto;">
+        <div id="eval-ltm-list" style="display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 6px;">
           <!-- Injected via JS -->
         </div>
       </div>
     </div>
 
-    <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-      <button type="button" class="btn btn-outline" id="done-compact-memory-btn">Close</button>
+    <!-- Pinned Modal Footer -->
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" id="done-compact-memory-btn" style="min-width: 80px; padding: 6px 18px; font-weight: 600;">Close</button>
     </div>
   </div>
 </div>

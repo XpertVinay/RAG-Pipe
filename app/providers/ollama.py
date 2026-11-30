@@ -110,7 +110,8 @@ class OllamaChatProvider(BaseChatProvider):
         num_thread = kwargs.pop("num_thread", getattr(settings, "OLLAMA_NUM_THREADS", None))
         repeat_penalty = kwargs.pop("repeat_penalty", getattr(settings, "OLLAMA_REPEAT_PENALTY", 1.18))
         repeat_last_n = kwargs.pop("repeat_last_n", getattr(settings, "OLLAMA_REPEAT_LAST_N", 64))
-        num_predict = kwargs.pop("num_predict", getattr(settings, "OLLAMA_NUM_PREDICT", 2048))
+        num_predict = kwargs.pop("num_predict", getattr(settings, "OLLAMA_NUM_PREDICT", 1024))
+        num_ctx = kwargs.pop("num_ctx", getattr(settings, "OLLAMA_NUM_CTX", 4096))
         top_p = kwargs.pop("top_p", getattr(settings, "OLLAMA_TOP_P", 0.9))
 
         extra_params: Dict[str, Any] = {}
@@ -122,6 +123,8 @@ class OllamaChatProvider(BaseChatProvider):
             extra_params["repeat_last_n"] = int(repeat_last_n)
         if num_predict is not None:
             extra_params["num_predict"] = int(num_predict)
+        if num_ctx is not None:
+            extra_params["num_ctx"] = int(num_ctx)
         if top_p is not None:
             extra_params["top_p"] = float(top_p)
         client_kwargs = dict(kwargs.pop("client_kwargs", {}))
@@ -184,6 +187,30 @@ class OllamaChatProvider(BaseChatProvider):
             return self._cached_models
         health = await self.check_health()
         return health.get("models", [settings.DEFAULT_CHAT_MODEL])
+
+    async def warmup_models(
+        self,
+        chat_model: Optional[str] = None,
+        embedding_model: Optional[str] = None,
+    ) -> None:
+        """Pre-load chat and embedding models into Ollama memory to prevent cold-start stalls."""
+        base = self.base_url.rstrip("/")
+        chat_name = chat_model or settings.DEFAULT_CHAT_MODEL
+        emb_name = embedding_model or settings.DEFAULT_EMBEDDING_MODEL
+        timeout = httpx.Timeout(connect=3.0, read=60.0, write=5.0, pool=3.0)
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                await client.post(
+                    f"{base}/api/generate",
+                    json={"model": chat_name, "prompt": "", "keep_alive": self.keep_alive},
+                )
+                await client.post(
+                    f"{base}/api/embed",
+                    json={"model": emb_name, "input": "warmup", "keep_alive": self.keep_alive},
+                )
+            logger.info(f"Ollama warmup completed for chat='{chat_name}', embedding='{emb_name}'")
+        except Exception as e:
+            logger.debug(f"Ollama warmup skipped or non-fatal notice: {e}")
 
 
 def _parse_keep_alive_seconds(val: Any) -> Optional[int]:

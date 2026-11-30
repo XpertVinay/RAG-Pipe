@@ -400,12 +400,14 @@
 }
 
 .evidence-modal-body.view-highlights .evidence-doc-pane {
-  display: none;
+  display: none !important;
 }
 
 .evidence-modal-body.view-highlights .evidence-lines-pane {
-  width: 100%;
-  height: 100%;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 .evidence-modal-body.view-document {
@@ -414,12 +416,14 @@
 }
 
 .evidence-modal-body.view-document .evidence-lines-pane {
-  display: none;
+  display: none !important;
 }
 
 .evidence-modal-body.view-document .evidence-doc-pane {
-  width: 100%;
-  height: 100%;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 /* Highlighted Lines Pane */
@@ -470,7 +474,9 @@
 .evidence-lines-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: auto;
   padding: 12px 0;
+  display: block !important;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.8rem;
   line-height: 1.65;
@@ -478,11 +484,15 @@
 }
 
 .doc-line-row {
-  display: flex;
-  align-items: flex-start;
-  padding: 2px 14px;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  padding: 3px 14px;
   transition: background 0.12s ease;
-  min-height: 24px;
+  height: auto !important;
+  min-height: 26px !important;
+  box-sizing: border-box !important;
+  position: relative;
 }
 
 .doc-line-row:hover {
@@ -491,20 +501,25 @@
 
 .doc-line-num {
   width: 38px;
-  flex-shrink: 0;
+  flex-shrink: 0 !important;
   color: #475569;
   font-size: 0.72rem;
+  line-height: 1.65 !important;
   text-align: right;
   margin-right: 16px;
   user-select: none;
-  padding-top: 1px;
+  padding-top: 0;
 }
 
 .doc-line-text {
-  flex: 1;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: auto !important;
   color: #94a3b8;
-  white-space: pre-wrap;
-  word-break: break-word;
+  line-height: 1.65 !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
 }
 
 /* Highlighted Matched Lines */
@@ -529,7 +544,6 @@
   color: #ffffff;
   border-radius: 3px;
   padding: 1px 4px;
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.3);
 }
 
 /* Document Live Preview Pane */
@@ -643,3 +657,167 @@
 .input-shake {
   animation: inputShake 350ms ease-in-out !important;
 }
+
+/* Modal Sizes & Pipeline Ribbon Responsive */
+.modal-card-lg {
+  max-width: 960px !important;
+  width: min(960px, calc(100vw - 32px)) !important;
+}
+
+.modal-card-md {
+  max-width: 720px !important;
+  width: min(720px, calc(100vw - 32px)) !important;
+}
+
+.agent-pipeline-ribbon {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 768px) {
+  .agent-pipeline-ribbon {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 480px) {
+  .agent-pipeline-ribbon {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ==========================================================================
+   Modern Structured Modal (Header, Scrollable Body, Pinned Footer)
+   ========================================================================== */
+.modal-card.modal-card-structured,
+.modal-card.modal-card-share,
+.modal-card.modal-card-compact-memory {
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  max-height: min(88vh, 740px) !important;
+  width: min(580px, calc(100vw - 28px)) !important;
+  max-width: 580px !important;
+  background: var(--bg-secondary) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6) !important;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  background: var(--bg-secondary);
+}
+
+.modal-header h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-surface, var(--bg-secondary));
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+/* Modal Section Card */
+.modal-section-card {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+/* Custom Interactive Toggle Switch */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.switch-slider,
+#room-public-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  display: block;
+  background-color: rgba(148, 163, 184, 0.4);
+  border: 1px solid var(--border-color);
+  transition: background-color 0.22s ease, border-color 0.22s ease;
+  border-radius: 24px;
+  box-sizing: border-box;
+}
+
+.switch-slider::before,
+#room-public-slider::before {
+  position: absolute;
+  content: "";
+  display: block;
+  height: 18px;
+  width: 18px;
+  left: 2px;
+  bottom: 2px;
+  background-color: #ffffff !important;
+  transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3) !important;
+  z-index: 2;
+}
+
+.switch input:checked + .switch-slider,
+.switch input:checked + #room-public-slider {
+  background-color: var(--status-completed, #10b981) !important;
+  border-color: var(--status-completed, #10b981) !important;
+}
+
+.switch input:checked + .switch-slider::before,
+.switch input:checked + #room-public-slider::before {
+  transform: translateX(20px);
+}
+

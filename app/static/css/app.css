@@ -1,9 +1,41 @@
 /**
- * Production RAG Agent Master Design System
- * Modularized Architecture for High Performance & Fast Client Ingestion
+ * Production RAG Agent Master Application Stylesheet
+ * Global application utilities, layout helpers and visual polish
  */
-@import url('./variables.css');
-@import url('./sidebar.css');
-@import url('./chat.css');
-@import url('./modals.css');
-@import url('./responsive.css');
+
+/* Layout & Flex Utilities */
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.truncate-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.min-w-0 {
+  min-width: 0 !important;
+}
+
+.flex-1 {
+  flex: 1 1 0% !important;
+}
+
+.w-full {
+  width: 100% !important;
+}
+
+/* Accessible focus visible rings */
+:focus-visible {
+  outline: 2px solid var(--border-focus, #6366f1);
+  outline-offset: 2px;
+}

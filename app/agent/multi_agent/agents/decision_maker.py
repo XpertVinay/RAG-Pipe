@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.agent.multi_agent.protocol import GeneratedSubTask
-from app.agent.prompts import QUERY_FEASIBILITY_SYSTEM_PROMPT
+from app.agent.prompts import QUERY_FEASIBILITY_SYSTEM_PROMPT, is_documentation_required
 from app.core.logging import logger
 from app.models.multi_agent import AgentRole
 from app.providers.factory import ModelFactory
@@ -77,12 +77,7 @@ class DecisionMakerAgent:
         """
         logger.info(f"Agent 0 [Decision Maker]: Analyzing feasibility for goal: '{goal[:80]}'")
 
-        q_lower = goal.lower()
-        requires_doc_patterns = [
-            r"\b(secret code|confidential code|passcode|nda|contract clause|my invoice|my bill|my statement|uploaded file|attached document|page \d+|section \d+)\b",
-            r"\b(what is the secret|what's the secret|read the attached|summarize the attached|in the uploaded)\b",
-        ]
-        requires_doc = any(re.search(pat, q_lower) for pat in requires_doc_patterns)
+        requires_doc = is_documentation_required(goal)
 
         if requires_doc:
             return {

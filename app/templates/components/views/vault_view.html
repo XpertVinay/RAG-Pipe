@@ -1,0 +1,74 @@
+<!-- Dedicated Document Vault View -->
+<div class="vault-view-container" id="vault-view-container">
+  <div class="vault-header">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <h2 class="vault-header-title">
+          <span>📁</span>
+          <span>Document Vault</span>
+          <span id="vault-total-count" class="badge-pill" style="font-size: 0.72rem; background: rgba(76, 215, 246, 0.15); color: var(--accent-cyan); padding: 2px 8px; border-radius: 9999px;">0 files</span>
+        </h2>
+        <p class="vault-header-desc">
+          Grounded enterprise knowledge store. Upload files to index into pgvector with provenance chunk tracking and deduplication.
+        </p>
+      </div>
+      <div style="display: flex; gap: 8px;">
+        <button id="vault-refresh-btn" type="button" class="btn btn-outline" style="min-height: 44px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px;" title="Refresh Document Index">
+          <span>🔄</span>
+          <span>Refresh</span>
+        </button>
+        <button id="vault-upload-trigger-btn" type="button" class="btn btn-primary" style="min-height: 44px; padding: 0 16px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; background: var(--accent-gradient); color: #070a13; font-weight: 600; border: none; border-radius: 8px;" title="Upload new document">
+          <span>⬆️</span>
+          <span>Upload File</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vault Dropzone Area -->
+  <div class="vault-dropzone-card" id="vault-dropzone">
+    <input type="file" id="vault-file-input" multiple accept=".pdf,.docx,.txt,.md,.csv,.html" style="display: none;">
+    <span class="vault-dropzone-icon">📥</span>
+    <h3 class="vault-dropzone-title">Drag &amp; drop documents here, or click to browse</h3>
+    <p class="vault-dropzone-hint">Supports PDF, DOCX, TXT, MD, CSV, HTML (Max 25MB per file)</p>
+
+    <!-- Upload Progress Indicator -->
+    <div id="vault-upload-progress" style="display: none; width: 100%; max-width: 480px; margin: 16px auto 0;">
+      <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px;">
+        <span id="vault-upload-filename" style="color: var(--accent-cyan); font-weight: 500;">Uploading...</span>
+        <span id="vault-upload-pct" style="color: var(--text-muted); font-family: var(--font-mono);">0%</span>
+      </div>
+      <div style="width: 100%; height: 6px; background: var(--bg-tertiary); border-radius: 9999px; overflow: hidden;">
+        <div id="vault-upload-bar" style="width: 0%; height: 100%; background: var(--accent-gradient); transition: width 0.2s ease;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Chips Bar -->
+  <div class="vault-filters-bar" role="toolbar" aria-label="Filter documents by file extension">
+    <button type="button" class="vault-filter-chip active" data-vault-filter="all">
+      <span>All Files</span>
+    </button>
+    <button type="button" class="vault-filter-chip" data-vault-filter="pdf">
+      <span>📄 PDF</span>
+    </button>
+    <button type="button" class="vault-filter-chip" data-vault-filter="docx">
+      <span>📝 Word (DOCX)</span>
+    </button>
+    <button type="button" class="vault-filter-chip" data-vault-filter="data">
+      <span>📊 Data (CSV)</span>
+    </button>
+    <button type="button" class="vault-filter-chip" data-vault-filter="text">
+      <span>📃 Markdown &amp; TXT</span>
+    </button>
+  </div>
+
+  <!-- Document Cards Grid -->
+  <div class="vault-docs-grid" id="vault-docs-grid">
+    <!-- Rendered via JavaScript from documents list data -->
+    <div class="docs-loader-container" id="vault-docs-loader">
+      <div class="docs-loader-spinner"></div>
+      <div class="docs-loader-text">Loading Document Vault...</div>
+    </div>
+  </div>
+</div>

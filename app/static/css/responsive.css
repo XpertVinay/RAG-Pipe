@@ -1,3 +1,4 @@
+/* ==========================================================================
    Mobile & Responsive Architecture (Tablets, Phones & Small Screens)
    Grounded UI/UX Context Preserved with Native App Smoothness
    ========================================================================== */
@@ -16,6 +17,11 @@ body {
    Prevents navbar buttons from squishing or breaking layout alongside sidebar
    -------------------------------------------------------------------------- */
 @media screen and (min-width: 993px) and (max-width: 1380px) {
+  .sidebar {
+    width: 310px;
+    min-width: 280px;
+  }
+
   .chat-nav-right {
     gap: 6px;
   }
@@ -70,44 +76,56 @@ body {
   }
 
   /* Transform Sidebar into an Off-Canvas Slide-Over Drawer */
-  .sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    width: min(340px, 86vw);
-    max-width: 360px;
-    height: 100%;
-    z-index: 1000;
-    transform: translateX(-100%);
-    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
-    box-shadow: none;
-    border-right: 1px solid var(--border-color);
-    background-color: var(--bg-secondary);
+  #sidebar,
+  .sidebar,
+  .workstation-container > .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: min(340px, 86vw) !important;
+    max-width: 360px !important;
+    height: 100% !important;
+    height: 100dvh !important;
+    z-index: 1200 !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease !important;
+    box-shadow: none !important;
+    border-right: 1px solid var(--border-color) !important;
+    background-color: var(--bg-secondary) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    visibility: hidden;
+    pointer-events: none;
   }
 
-  .sidebar.open {
-    transform: translateX(0);
-    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(99, 102, 241, 0.2);
+  #sidebar.open,
+  .sidebar.open,
+  .workstation-container > .sidebar.open {
+    transform: translateX(0) !important;
+    box-shadow: 12px 0 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(99, 102, 241, 0.2) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
   }
 
   /* Backdrop Overlay behind the Drawer */
   .sidebar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(5, 8, 16, 0.72);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    z-index: 999;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.25s ease;
+    display: none !important;
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(5, 8, 16, 0.72) !important;
+    backdrop-filter: blur(6px) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    z-index: 1100 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 0.25s ease !important;
   }
 
   .sidebar-backdrop.active {
-    opacity: 1;
-    pointer-events: auto;
+    display: block !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
   }
 
   /* Mobile Controls */
@@ -135,7 +153,10 @@ body {
 
   /* Navbar Adjustments */
   .chat-navbar {
-    padding: 0 14px;
+    height: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
+    padding: 0 12px;
     gap: 8px;
     background: var(--bg-card);
     backdrop-filter: blur(16px);
@@ -193,8 +214,9 @@ body {
   }
 
   #open-settings-btn {
-    padding: 0 8px;
-    height: 32px;
+    padding: 0 10px;
+    min-height: 44px;
+    height: 44px;
     font-size: 0.85rem;
   }
 
@@ -217,27 +239,59 @@ body {
     font-size: 0.74rem;
   }
 
-  /* Room Context & Documents Banner */
+  /* Room Context & Documents Banner - Compact Sleek Mobile Layout */
   .room-context-banner {
-    padding: 8px 12px !important;
+    padding: 5px 10px !important;
+    gap: 4px !important;
+    flex-shrink: 0 !important;
   }
 
   .room-banner-top {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
   }
 
   .room-banner-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    width: 100%;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+  }
+
+  .room-dropdown-container {
+    flex-shrink: 0 !important;
+  }
+
+  .room-dropdown-trigger {
+    height: 30px !important;
+    padding: 2px 8px !important;
+    font-size: 0.78rem !important;
+    gap: 4px !important;
+    max-width: 160px !important;
+    border-radius: 6px !important;
+  }
+
+  #banner-room-name {
+    max-width: 110px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    display: inline-block !important;
+  }
+
+  #banner-room-privacy {
+    display: none !important;
   }
 
   .room-banner-name {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     white-space: nowrap;
     flex-shrink: 0;
@@ -247,39 +301,66 @@ body {
   }
 
   .room-files-pills {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    flex: 1;
-    min-width: 0;
-    padding-bottom: 2px;
-    scrollbar-width: none;
+    display: flex !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding-bottom: 0 !important;
+    scrollbar-width: none !important;
+    align-items: center !important;
   }
 
   .room-files-pills::-webkit-scrollbar {
-    display: none;
+    display: none !important;
+  }
+
+  .room-file-pill {
+    height: 24px !important;
+    padding: 2px 7px !important;
+    font-size: 0.68rem !important;
+    white-space: nowrap !important;
+    border-radius: 4px !important;
   }
 
   .room-banner-right {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    width: auto !important;
+    flex-shrink: 0 !important;
   }
 
-  #toggle-references-btn,
   #attach-file-room-btn,
   #share-room-btn {
-    flex: 1;
-    min-width: 0;
-    justify-content: center;
-    font-size: 0.72rem;
-    padding: 6px 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    height: 28px !important;
+    padding: 2px 8px !important;
+    font-size: 0.7rem !important;
+    border-radius: 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    flex: 0 0 auto !important;
+    min-width: auto !important;
+    white-space: nowrap !important;
+  }
+
+  .room-hierarchy-bar {
+    margin-top: 3px !important;
+    padding-top: 3px !important;
+    font-size: 0.68rem !important;
+    gap: 4px !important;
+  }
+
+  .room-hierarchy-label {
+    display: none !important;
+  }
+
+  .room-view-filter-btn {
+    padding: 2px 6px !important;
+    font-size: 0.67rem !important;
   }
 
   #room-references-drawer {
@@ -305,10 +386,21 @@ body {
     scroll-snap-align: start;
   }
 
-  /* Chat Messages & Stream */
+  /* Chat Messages & Stream - Maximized Viewport Area */
+  .chat-view-container {
+    height: 100% !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+  }
+
   .messages-container {
-    padding: 14px 12px;
-    gap: 14px;
+    padding: 10px 10px !important;
+    gap: 10px !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
   .welcome-screen {
@@ -384,32 +476,50 @@ body {
   }
 
   .message-row {
-    max-width: 100%;
-    gap: 8px;
+    max-width: 100% !important;
+    gap: 8px !important;
+    align-items: flex-start !important;
+    margin-bottom: 4px !important;
   }
 
   .message-row.user {
-    max-width: 92%;
-    align-self: flex-end;
+    max-width: 90% !important;
+    align-self: flex-end !important;
+    flex-direction: row-reverse !important;
   }
 
   .message-row.assistant {
-    width: 100%;
-    max-width: 100%;
-    align-self: flex-start;
+    width: 100% !important;
+    max-width: 100% !important;
+    align-self: flex-start !important;
   }
 
   .message-avatar {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    font-size: 0.8rem;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    font-size: 0.8rem !important;
+    align-self: flex-start !important;
+    flex-shrink: 0 !important;
   }
 
   .message-bubble {
-    padding: 12px 14px;
-    font-size: 0.86rem;
-    border-radius: var(--radius-md);
+    padding: 10px 14px !important;
+    font-size: 0.86rem !important;
+    line-height: 1.5 !important;
+    border-radius: 14px !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    box-sizing: border-box !important;
+  }
+
+  .message-row.user .message-bubble {
+    border-bottom-right-radius: 4px !important;
+  }
+
+  .message-row.assistant .message-bubble {
+    border-bottom-left-radius: 4px !important;
   }
 
   /* Thought Process Accordion */
@@ -456,9 +566,9 @@ body {
   }
 
   .msg-action-btn {
-    min-height: 32px;
-    padding: 4px 8px;
-    font-size: 0.7rem;
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
   }
 
   /* Markdown Code & Tables */
@@ -493,49 +603,63 @@ body {
     white-space: nowrap;
   }
 
-  /* Bottom Chat Input Bar */
+  /* Bottom Chat Input Bar - Sleek & Compact Mobile Design */
   .chat-input-area {
-    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
-    background: var(--bg-secondary);
-    border-top: 1px solid var(--border-color);
+    padding: 6px 10px !important;
+    background: var(--bg-secondary) !important;
+    border-top: 1px solid var(--border-color) !important;
+    margin: 0 !important;
+    flex-shrink: 0 !important;
   }
 
   .scroll-bottom-btn {
-    bottom: 120px !important;
-    right: 14px !important;
-    padding: 5px 11px !important;
-    font-size: 0.72rem !important;
+    bottom: 58px !important;
+    right: 12px !important;
+    padding: 4px 10px !important;
+    font-size: 0.7rem !important;
   }
 
   .input-box-container {
-    padding: 4px 6px 4px 10px;
-    border-radius: 20px;
-    min-height: 44px;
-    background: var(--bg-tertiary);
+    padding: 3px 6px 3px 12px !important;
+    border-radius: 22px !important;
+    min-height: 38px !important;
+    background: var(--bg-tertiary) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
   }
 
   /* Crucial iOS/Android zoom prevention: 16px minimum font size */
   #chat-input {
     font-size: 16px !important;
-    min-height: 24px;
-    padding: 6px 4px;
-    line-height: 1.35;
+    min-height: 20px !important;
+    max-height: 100px !important;
+    padding: 3px 2px !important;
+    line-height: 1.35 !important;
+    flex: 1 1 auto !important;
   }
 
   #send-btn {
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-    border-radius: 50%;
-    font-size: 0.95rem;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    border-radius: 50% !important;
+    font-size: 0.88rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
   }
 
+  /* Hide distracting input hints on mobile touchscreens to maximize chat room */
   .input-hint {
-    font-size: 0.65rem;
-    margin-top: 4px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    display: none !important;
+  }
+
+  /* Hide legal compliance footer from sticky chat footer on mobile */
+  .chat-legal-footer {
+    display: none !important;
   }
 
   /* Document Queue Banner on Mobile */
@@ -582,6 +706,15 @@ body {
     touch-action: pan-y !important;
     margin: auto !important;
     box-sizing: border-box !important;
+  }
+
+  .modal-card.modal-card-structured,
+  .modal-card.modal-card-share,
+  .modal-card.modal-card-compact-memory {
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
 
   /* Prevent zoom on form inputs */
@@ -692,24 +825,60 @@ body {
     -webkit-overflow-scrolling: touch;
   }
 
-  .evidence-modal-body.view-split {
-    display: flex;
-    flex-direction: column;
+  .evidence-modal-body.view-split,
+  .evidence-body-content.view-split {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .evidence-modal-body.view-document .evidence-lines-pane,
+  .evidence-body-content.view-document .evidence-lines-pane {
+    display: none !important;
+  }
+
+  .evidence-modal-body.view-document .evidence-doc-pane,
+  .evidence-body-content.view-document .evidence-doc-pane {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    flex: 1 1 100% !important;
+  }
+
+  .evidence-modal-body.view-highlights .evidence-doc-pane,
+  .evidence-body-content.view-highlights .evidence-doc-pane {
+    display: none !important;
+  }
+
+  .evidence-modal-body.view-highlights .evidence-lines-pane,
+  .evidence-body-content.view-highlights .evidence-lines-pane {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    flex: 1 1 100% !important;
   }
 
   .doc-line-row {
-    padding: 2px 8px;
+    padding: 3px 8px;
+    height: auto !important;
+    min-height: 24px !important;
   }
 
   .doc-line-num {
     width: 30px;
     margin-right: 8px;
     font-size: 0.68rem;
+    line-height: 1.6 !important;
   }
 
   .doc-line-text {
     font-size: 0.72rem;
-    word-break: break-word;
+    height: auto !important;
+    line-height: 1.6 !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    overflow-wrap: break-word !important;
   }
 
   /* Toasts */
@@ -798,6 +967,12 @@ body {
     max-height: calc(100dvh - 20px) !important;
     padding: 16px 12px !important;
     margin: auto !important;
+  }
+
+  .modal-card.modal-card-structured,
+  .modal-card.modal-card-share,
+  .modal-card.modal-card-compact-memory {
+    padding: 0 !important;
   }
 
   /* Hide model badge on ultra-compact phones to prioritize settings and auth buttons */
@@ -1004,4 +1179,92 @@ body {
 .mem-btn-icon:hover {
   color: #f87171;
   background: rgba(239, 68, 68, 0.15);
+}
+
+/* ==========================================================================
+   Obsidian Synthetics & Mobile Workstation Accessibility Rules
+   Enforce strict 44px minimum tap targets on all touch controls
+   Breakpoints: Mobile (<768px), Tablet (768px - 1199px), Workstation (>=1200px)
+   ========================================================================== */
+
+/* Universal Touch Target Compliance on Touch Screens */
+@media screen and (max-width: 1199px) {
+  button:not(.room-view-filter-btn):not(#attach-file-room-btn):not(#share-room-btn):not(.room-dropdown-trigger),
+  .btn:not(#attach-file-room-btn):not(#share-room-btn),
+  .sidebar-tab,
+  .nav-action-btn,
+  .mobile-sidebar-toggle,
+  .sidebar-close-btn,
+  .drawer-close-btn,
+  .auth-user-pill,
+  .send-btn,
+  .citation-pill,
+  .vault-filter-chip,
+  .mobile-nav-item,
+  .evidence-tab-btn,
+  .evidence-control-btn,
+  .room-action-btn,
+  .modal-close-btn {
+    min-height: var(--min-touch-target, 44px);
+    box-sizing: border-box;
+  }
+
+  .mobile-sidebar-toggle,
+  .sidebar-close-btn,
+  .drawer-close-btn,
+  .evidence-control-btn {
+    min-width: var(--min-touch-target, 44px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  /* Sleek Mobile Prompt Bar without bloated padding */
+  .chat-input-area {
+    position: sticky;
+    bottom: 0;
+    padding: 6px 10px !important;
+    background: var(--bg-secondary) !important;
+    border-top: 1px solid var(--border-color) !important;
+    z-index: 950;
+  }
+
+  .input-box-container {
+    padding: 3px 6px 3px 12px !important;
+    border-radius: var(--radius-full) !important;
+    background: var(--bg-tertiary) !important;
+    min-height: 38px !important;
+  }
+
+  #send-btn,
+  .send-btn {
+    min-width: 36px !important;
+    min-height: 36px !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: var(--radius-full) !important;
+  }
+
+  /* Compact Navbar with proportional touch elements */
+  .chat-navbar {
+    height: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
+    padding: 0 12px;
+  }
+
+  .mobile-sidebar-toggle {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .auth-user-pill {
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: var(--radius-full);
+  }
 }

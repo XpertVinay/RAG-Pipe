@@ -42,8 +42,43 @@ class SSEClient {
     if (window.API?.getDeviceFingerprint) {
       headers['X-Device-Fingerprint'] = window.API.getDeviceFingerprint();
     }
+    let csrfToken = window.API?.getCsrfToken ? window.API.getCsrfToken() : null;
+    if (!csrfToken && window.API?.fetchCsrfToken) {
+      csrfToken = await window.API.fetchCsrfToken();
+    }
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+
+    let slowNoticeTimer = null;
+    let firstTokenAbortTimer = null;
+    let receivedContent = false;
+
+    const clearWatchdogs = () => {
+      if (slowNoticeTimer) {
+        clearTimeout(slowNoticeTimer);
+        slowNoticeTimer = null;
+      }
+      if (firstTokenAbortTimer) {
+        clearTimeout(firstTokenAbortTimer);
+        firstTokenAbortTimer = null;
+      }
+    };
 
     try {
+      if (onStatus) {
+        slowNoticeTimer = setTimeout(() => {
+          if (!receivedContent) {
+            onStatus('Local AI model is warming up or processing a dense query—hang tight...');
+          }
+        }, 6000);
+      }
+      firstTokenAbortTimer = setTimeout(() => {
+        if (!receivedContent && this.abortController) {
+          this.abortController.abort();
+        }
+      }, 60000);
+
       const response = await fetch('/api/chat/stream', {
         method: 'POST',
         headers,
@@ -81,6 +116,10 @@ class SSEClient {
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
+        if (!receivedContent) {
+          receivedContent = true;
+          clearWatchdogs();
+        }
 
         buffer += decoder.decode(value, { stream: true });
         const events = buffer.split('\n\n');
@@ -129,11 +168,15 @@ class SSEClient {
     } catch (err) {
       if (err.name === 'AbortError') {
         console.log('RAG streaming request was aborted by client.');
+        if (!receivedContent && onError) {
+          onError('The AI server took too long to respond. Please try again.');
+        }
       } else {
         console.error('SSE streaming error:', err);
         if (onError) onError(err.message || 'Connection lost.');
       }
     } finally {
+      clearWatchdogs();
       this.abortController = null;
     }
   }

@@ -1,0 +1,127 @@
+/* ==========================================================================
+   Obsidian Synthetics — Desktop 3-Pane Workstation Layout
+   Pane 1: Left Navigation (Sidebar) [280px]
+   Pane 2: Center Workspace (Chat / Vault / Agents) [Flex: 1]
+   Pane 3: Right Context & Evidence Inspector [380px - 440px]
+   ========================================================================== */
+
+.workstation-container {
+  display: flex;
+  flex-direction: row;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* Pane 1: Left Sidebar Pane */
+.workstation-left,
+.workstation-container > .sidebar {
+  width: 280px;
+  min-width: 280px;
+  max-width: 280px;
+  height: 100%;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  z-index: 100;
+  transition: transform var(--transition-normal);
+}
+
+/* Pane 2: Center Workstation Area */
+.workstation-center {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+/* Views wrapper inside center workstation */
+.views-wrapper {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.app-view {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  display: none;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.app-view.active {
+  display: flex;
+}
+
+/* Pane 3: Right Workstation Context / Evidence Panel (Desktop) */
+.workstation-right,
+.workstation-right-panel {
+  width: 420px;
+  min-width: 380px;
+  max-width: 460px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-secondary);
+  border-left: 1px solid var(--border-color);
+  z-index: 90;
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--transition-normal), width var(--transition-normal);
+}
+
+.workstation-right-collapsed {
+  display: none !important;
+}
+
+/* Responsive Workstation Topology */
+@media screen and (max-width: 992px) {
+  .workstation-container > .sidebar {
+    z-index: 1200;
+  }
+}
+
+@media screen and (max-width: 1199px) {
+  /* On screens < 1200px, collapse Desktop 3rd Pane; Mobile Drawer handles evidence */
+  .workstation-right,
+  .workstation-right-panel {
+    display: none !important;
+  }
+}
+
+@media screen and (min-width: 1200px) {
+  /* On wide desktop >= 1200px, ensure 3-pane layout is active */
+  .workstation-container {
+    display: flex;
+  }
+  .workstation-center {
+    flex: 1 1 0%;
+  }
+  .workstation-right,
+  .workstation-right-panel {
+    display: flex;
+  }
+  /* Mobile drawer and bottom nav hidden on desktop */
+  .mobile-bottom-nav,
+  .mobile-evidence-drawer,
+  .drawer-backdrop {
+    display: none !important;
+  }
+}

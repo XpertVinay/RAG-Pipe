@@ -1,0 +1,118 @@
+<!-- Obsidian Synthetics Dual-Mode Evidence Inspector -->
+
+<!-- 1. Desktop Persistent 3rd Pane Inspector (>=1200px) -->
+<aside id="evidence-panel" class="workstation-right workstation-right-panel" aria-label="Source Evidence Inspector">
+  <div class="evidence-inspector-root">
+    <!-- Panel Header -->
+    <div class="evidence-panel-header">
+      <div class="evidence-panel-top-row">
+        <div class="evidence-header-title-wrap">
+          <span class="evidence-title-icon">🔎</span>
+          <span id="evidence-filename" class="evidence-doc-title">Source Evidence Inspector</span>
+        </div>
+        <span id="evidence-score-badge" class="evidence-score-pill" style="display: none;">0% match</span>
+      </div>
+      <div class="evidence-meta-row">
+        <span id="evidence-meta-text">Select any citation to inspect verified source chunk</span>
+        <a id="evidence-open-file-btn" href="#" target="_blank" class="evidence-open-link" style="display: none;">Open PDF ↗</a>
+      </div>
+    </div>
+
+    <!-- View Mode Selector Tabs -->
+    <div class="evidence-tabs-bar" role="tablist">
+      <button id="evidence-tab-split" class="evidence-tab-btn active" type="button" role="tab" onclick="window.updateEvidenceViewMode('split')" title="Side-by-side Highlights & Document">
+        <span>◫</span>
+        <span>Split</span>
+      </button>
+      <button id="evidence-tab-highlights" class="evidence-tab-btn" type="button" role="tab" onclick="window.updateEvidenceViewMode('highlights')" title="Highlighted Matched Lines">
+        <span>⚡</span>
+        <span>Highlights</span>
+      </button>
+      <button id="evidence-tab-document" class="evidence-tab-btn" type="button" role="tab" onclick="window.updateEvidenceViewMode('document')" title="Live Document View">
+        <span>📄</span>
+        <span>Document</span>
+      </button>
+    </div>
+
+    <!-- Multiple Citations Selector Row -->
+    <div id="evidence-citations-bar" class="evidence-citations-bar" style="display: none;">
+      <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase;">Sources:</span>
+      <div id="evidence-citations-list" style="display: flex; gap: 6px;"></div>
+    </div>
+
+    <!-- Evidence Content Body -->
+    <div id="evidence-panel-body" class="evidence-body-content">
+      <div class="evidence-empty-standby">
+        <span class="evidence-empty-icon">🛡️</span>
+        <h4 class="evidence-empty-title">Zero Hallucinations Inspector</h4>
+        <p class="evidence-empty-desc">
+          Click any citation badge in the chat stream (e.g. <code>[1]</code> or <code>✓ Verified</code>) to inspect exact matched lines and live PDF pages in real time.
+        </p>
+      </div>
+    </div>
+
+    <!-- Pagination Footer -->
+    <div class="evidence-panel-footer">
+      <div class="evidence-page-controls">
+        <button id="evidence-prev-page-btn" type="button" class="evidence-control-btn" title="Previous Page" disabled>◀</button>
+        <span id="evidence-page-display" style="font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); min-width: 90px; text-align: center;">Page 1 / 1</span>
+        <button id="evidence-next-page-btn" type="button" class="evidence-control-btn" title="Next Page" disabled>▶</button>
+      </div>
+      <button id="evidence-collapse-btn" type="button" class="evidence-control-btn" title="Collapse Panel" style="font-size: 11px; padding: 0 8px; width: auto;">
+        <span>✕ Close</span>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<!-- 2. Mobile Sliding Bottom Drawer (<1200px) -->
+<div id="evidence-drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+<div id="evidence-drawer" class="mobile-evidence-drawer" role="dialog" aria-modal="true" aria-label="Mobile Evidence Inspector Drawer">
+  <!-- Swipe / Pull Handle Zone (44px target) -->
+  <div class="drawer-handle-zone" id="drawer-handle-zone">
+    <div class="drawer-handle"></div>
+  </div>
+
+  <!-- Drawer Header -->
+  <div class="evidence-panel-header" style="padding-top: 4px;">
+    <div class="evidence-panel-top-row">
+      <div class="evidence-header-title-wrap">
+        <span class="evidence-title-icon">🔎</span>
+        <span id="drawer-filename" class="evidence-doc-title">Evidence Inspector</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span id="drawer-score-badge" class="evidence-score-pill" style="display: none;">0% match</span>
+        <button id="drawer-close-btn" type="button" class="drawer-close-btn" aria-label="Close evidence drawer">✕</button>
+      </div>
+    </div>
+    <div class="evidence-meta-row">
+      <span id="drawer-meta-text">Source line highlights</span>
+      <a id="drawer-open-file-btn" href="#" target="_blank" class="evidence-open-link" style="display: none;">Open PDF ↗</a>
+    </div>
+  </div>
+
+  <!-- Drawer Citations Bar -->
+  <div id="drawer-citations-bar" class="evidence-citations-bar" style="display: none;">
+    <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Sources:</span>
+    <div id="drawer-citations-list" style="display: flex; gap: 6px;"></div>
+  </div>
+
+  <!-- Drawer Content Body -->
+  <div id="evidence-drawer-body" class="evidence-body-content">
+    <div class="evidence-empty-standby">
+      <span class="evidence-empty-icon">🛡️</span>
+      <h4 class="evidence-empty-title">Grounded Evidence</h4>
+      <p class="evidence-empty-desc">Tap any verified citation in chat to view matched lines.</p>
+    </div>
+  </div>
+
+  <!-- Drawer Pagination Footer -->
+  <div class="evidence-panel-footer">
+    <div class="evidence-page-controls">
+      <button id="drawer-prev-page-btn" type="button" class="evidence-control-btn" title="Previous Page" disabled>◀</button>
+      <span id="drawer-page-display" style="font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); min-width: 90px; text-align: center;">Page 1 / 1</span>
+      <button id="drawer-next-page-btn" type="button" class="evidence-control-btn" title="Next Page" disabled>▶</button>
+    </div>
+  </div>
+</div>

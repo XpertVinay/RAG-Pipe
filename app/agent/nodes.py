@@ -13,6 +13,7 @@ from app.agent.prompts import (
     GROUNDED_RAG_SYSTEM_PROMPT,
     GROUNDED_RAG_USER_PROMPT,
     GROUNDING_CHECK_SYSTEM_PROMPT,
+    META_QUERY_TOKENS,
     QUERY_REWRITE_SYSTEM_PROMPT,
     UNGROUNDED_SENSIBLE_SYSTEM_PROMPT,
     VISUALIZATION_CODE_SYSTEM_PROMPT,
@@ -22,6 +23,7 @@ from app.agent.prompts import (
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
     is_anaphoric_query,
+    is_documentation_required,
     is_topic_shift,
 )
 from app.agent.sandbox import execute_code_safely, extract_python_code
@@ -234,26 +236,39 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
     top_k = state.get("top_k", 4)
     doc_filter = state.get("document_ids")
     intent_label = state.get("semantic_intent_label") or "Semantic Search"
+    semantic_intent = state.get("semantic_intent") or "qa"
+
+    is_summary = (
+        semantic_intent == "summarization_synthesis"
+        or is_documentation_required(query)
+        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways|in this room|uploaded document)\b"])
+    )
+    # Expand retrieval volume for summarization/synthesis so the LLM receives ample context for an in-depth response
+    retrieval_k = max(top_k, 8) if is_summary else top_k
+    has_scoped_docs = bool(doc_filter and doc_filter != ["__none__"])
+    similarity_thresh = 0.05 if (has_scoped_docs and is_summary) else (0.10 if has_scoped_docs else 0.25)
 
     logger.info(
-        f"LangGraph node: Meaning-based retrieval for query='{query[:40]}' (meaning='{meaning_query[:40]}') with top_k={top_k}"
+        f"LangGraph node: Meaning-based retrieval for query='{query[:40]}' (meaning='{meaning_query[:40]}') with top_k={retrieval_k}"
     )
 
     try:
-        # Perform similarity search using the extracted meaning query
-        results = vector_store.similarity_search_with_score(
+        # Perform similarity search using the extracted meaning query (offloaded to threadpool to keep event loop responsive)
+        results = await asyncio.to_thread(
+            vector_store.similarity_search_with_score,
             query=meaning_query,
-            k=top_k,
-            similarity_threshold=0.25,
+            k=retrieval_k,
+            similarity_threshold=similarity_thresh,
             document_ids=doc_filter,
         )
 
         # If meaning query differs from raw query and results are sparse, also search with raw query and merge
-        if len(results) < top_k and meaning_query.strip().lower() != query.strip().lower():
-            raw_results = vector_store.similarity_search_with_score(
+        if len(results) < retrieval_k and meaning_query.strip().lower() != query.strip().lower():
+            raw_results = await asyncio.to_thread(
+                vector_store.similarity_search_with_score,
                 query=query,
-                k=top_k,
-                similarity_threshold=0.25,
+                k=retrieval_k,
+                similarity_threshold=similarity_thresh,
                 document_ids=doc_filter,
             )
             seen_chunk_ids = {
@@ -266,7 +281,44 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
                     results.append((raw_doc, raw_score))
                     seen_chunk_ids[cid] = raw_score
             results.sort(key=lambda x: x[1], reverse=True)
-            results = results[:top_k]
+            results = results[:retrieval_k]
+
+        # Resilient Database Fallback: If vector store returned 0 or sparse chunks for scoped documents,
+        # directly fetch chunks from database so user-uploaded documents are never lost
+        if (not results or len(results) < 2) and doc_filter and doc_filter != ["__none__"]:
+            try:
+                from app import database
+                from app.models.document import DocumentChunk
+                from sqlalchemy import select
+                async with database.AsyncSessionLocal() as s_db:
+                    stmt = (
+                        select(DocumentChunk)
+                        .where(DocumentChunk.document_id.in_(doc_filter))
+                        .order_by(DocumentChunk.chunk_index.asc())
+                        .limit(retrieval_k)
+                    )
+                    db_res = await s_db.execute(stmt)
+                    db_chunks = db_res.scalars().all()
+                    if db_chunks:
+                        logger.info(f"Retrieved {len(db_chunks)} chunks directly from DB for scoped documents {doc_filter}")
+                        existing_ids = {
+                            (doc.metadata or {}).get("chunk_id", str(id(doc)))
+                            for doc, _ in results
+                        }
+                        for dc in db_chunks:
+                            meta = dict(dc.chunk_metadata or {})
+                            meta.setdefault("document_id", dc.document_id)
+                            meta.setdefault("chunk_id", dc.id)
+                            meta.setdefault("chunk_index", dc.chunk_index)
+                            meta.setdefault("filename", meta.get("filename", "document"))
+                            meta.setdefault("page", meta.get("page", 1))
+                            if dc.id not in existing_ids:
+                                doc_obj = LCDocument(page_content=dc.content, metadata=meta)
+                                results.append((doc_obj, 1.0))
+                                existing_ids.add(dc.id)
+                        results = results[:retrieval_k]
+            except Exception as db_err:
+                logger.warning(f"Fallback DB chunk retrieval notice: {db_err}")
 
         documents: List[LCDocument] = []
         citations: List[Citation] = []
@@ -330,48 +382,112 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
         if len(t) > 2 and t.lower() not in COMMON_STOPWORDS
     ]
 
+    domain_tokens = [t for t in q_content_tokens if t not in META_QUERY_TOKENS]
+
+    semantic_intent = state.get("semantic_intent") or "qa"
+    is_summary = (
+        semantic_intent == "summarization_synthesis"
+        or len(domain_tokens) == 0
+        or is_documentation_required(query)
+        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways|in this room|uploaded document)\b"])
+    )
+
+    # For broad summarization/overview inquiries over scoped documents, all retrieved chunks provide context for synthesis
+    if is_summary:
+        logger.info(f"Summarization/overview intent detected; accepting all {len(documents)} retrieved document chunks.")
+        return {
+            "is_relevant": True,
+            "documents": documents,
+            "citations": citations,
+            "status_update": f"Evaluated document relevance: {len(documents)} chunk(s) selected for synthesis.",
+        }
+
+    from app.config import get_settings
+    settings = get_settings()
+
+    # Respect ENABLE_ANSWER_GRADING flag (skip LLM grading overhead when disabled)
+    if not getattr(settings, "ENABLE_ANSWER_GRADING", True):
+        return {
+            "is_relevant": True,
+            "documents": documents,
+            "citations": citations,
+            "status_update": f"Selected {len(documents)} retrieved chunk(s) (grading disabled).",
+        }
+
+    # Fast-pass: if top vector similarity score is already high and domain tokens overlap, skip LLM grading
+    fast_pass_thresh = float(getattr(settings, "GRADING_FAST_PASS_SCORE", 0.55))
+    top_score = 0.0
+    if citations:
+        first_c = citations[0]
+        top_score = float(first_c.relevance_score if isinstance(first_c, Citation) else first_c.get("relevance_score", 0.0))
+
+    chunks_to_grade = documents[: min(len(documents), 4)]
+    overlapping_indices: List[int] = []
+    for idx, doc in enumerate(chunks_to_grade):
+        doc_text = doc.page_content[:600].lower()
+        has_overlap = any(t in doc_text for t in domain_tokens) if domain_tokens else True
+        if has_overlap or len(domain_tokens) < 2:
+            overlapping_indices.append(idx)
+
+    if not overlapping_indices:
+        logger.info(f"Grading rejected all {len(chunks_to_grade)} chunks: 0 domain token overlap with '{query[:40]}'")
+        return {
+            "is_relevant": False,
+            "documents": [],
+            "citations": [],
+            "status_update": "Documents not sufficiently relevant.",
+        }
+
+    if top_score >= fast_pass_thresh:
+        logger.info(f"Fast-pass grading: top score {top_score:.3f} >= {fast_pass_thresh:.2f}; skipping LLM grading.")
+        kept_docs = [chunks_to_grade[i] for i in overlapping_indices]
+        kept_cits = [c for idx, c in enumerate(citations) if idx in set(overlapping_indices)]
+        return {
+            "is_relevant": True,
+            "documents": kept_docs,
+            "citations": kept_cits,
+            "status_update": f"Fast-verified {len(kept_docs)} high-confidence chunk(s).",
+        }
+
+    # Single batched LLM call to grade all overlapping chunks at once (replaces 4 sequential calls)
     model = ModelFactory.get_chat_model(
         provider_name=state.get("provider"),
         model_name=state.get("model"),
         temperature=0.0,
         streaming=False,
+        num_predict=24,
     )
 
     relevant_docs: List[LCDocument] = []
     relevant_indices: set = set()
-    # Fast evaluation on top chunks (up to 4)
-    chunks_to_grade = documents[: min(len(documents), 4)]
-    for idx, doc in enumerate(chunks_to_grade):
-        doc_text = doc.page_content[:600].lower()
-        has_token_overlap = (
-            any(t in doc_text for t in q_content_tokens)
-            if q_content_tokens
-            else True
+    try:
+        chunk_blocks = "\n\n".join(
+            f"[{idx}] {chunks_to_grade[idx].page_content[:450]}"
+            for idx in overlapping_indices
         )
-
-        # If substantive query terms share zero overlap with chunk, reject chunk
-        if q_content_tokens and len(q_content_tokens) >= 2 and not has_token_overlap:
-            logger.info(f"Grading chunk {idx} rejected: 0 token overlap with query '{query[:40]}'")
-            continue
-
-        try:
-            prompt = [
-                SystemMessage(content=GRADE_DOCUMENTS_SYSTEM_PROMPT),
-                HumanMessage(
-                    content=f"Query: {query}\n\nDocument Chunk:\n{doc.page_content[:600]}"
-                ),
-            ]
-            resp = await model.ainvoke(prompt)
-            content = resp.content.strip().lower() if hasattr(resp, "content") else str(resp).lower()
-            if "yes" in content:
-                relevant_docs.append(doc)
-                relevant_indices.add(idx)
-        except Exception as e:
-            logger.warning(f"Grading chunk skipped due to error: {e}")
-            # On grading failure/timeout, only keep document if it has token overlap
-            if has_token_overlap:
-                relevant_docs.append(doc)
-                relevant_indices.add(idx)
+        batch_prompt = [
+            SystemMessage(
+                content=(
+                    f"{GRADE_DOCUMENTS_SYSTEM_PROMPT}\n"
+                    "You will be given numbered chunks [0], [1], etc. "
+                    "Reply ONLY with the comma-separated numbers of relevant chunks (e.g. '0, 2'), or 'none'."
+                )
+            ),
+            HumanMessage(content=f"Query: {query}\n\nChunks:\n{chunk_blocks}\n\nRelevant chunk numbers:"),
+        ]
+        resp = await model.ainvoke(batch_prompt)
+        content = resp.content.strip().lower() if hasattr(resp, "content") else str(resp).lower()
+        if "none" not in content:
+            matched_nums = {int(n) for n in re.findall(r"\d+", content)}
+            for idx in overlapping_indices:
+                if idx in matched_nums or ("yes" in content and not matched_nums):
+                    relevant_docs.append(chunks_to_grade[idx])
+                    relevant_indices.add(idx)
+    except Exception as e:
+        logger.warning(f"Batched grading skipped due to error, keeping overlapping chunks: {e}")
+        for idx in overlapping_indices:
+            relevant_docs.append(chunks_to_grade[idx])
+            relevant_indices.add(idx)
 
     is_relevant = len(relevant_docs) > 0
     filtered_citations = [
@@ -413,12 +529,22 @@ async def rewrite_query(state: AgentState) -> Dict[str, Any]:
             "status_update": f"Refined search query for new topic (attempt {retry_count}).",
         }
 
+    # Respect ENABLE_QUERY_REWRITING flag
+    from app.config import get_settings
+    if not getattr(get_settings(), "ENABLE_QUERY_REWRITING", True):
+        return {
+            "query": original_query,
+            "retrieval_retry_count": retry_count,
+            "status_update": "Query rewriting disabled; preserving original query.",
+        }
+
     try:
         model = ModelFactory.get_chat_model(
             provider_name=state.get("provider"),
             model_name=state.get("model"),
             temperature=0.2,
             streaming=False,
+            num_predict=64,
         )
 
         prompt_content = f"Original Query: {original_query}\nRewrite for semantic search:"
@@ -598,12 +724,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
     if not documents:
         if not needs_vis:
             # Analyze whether query strictly requires proprietary documentation or LLM can produce sensible output
-            q_lower = query.lower()
-            requires_doc_patterns = [
-                r"\b(secret code|confidential code|passcode|nda|contract clause|my invoice|my bill|my statement|uploaded file|attached document|page \d+|section \d+)\b",
-                r"\b(what is the secret|what's the secret|read the attached|summarize the attached|in the uploaded)\b",
-            ]
-            requires_doc = any(re.search(pat, q_lower) for pat in requires_doc_patterns)
+            requires_doc = is_documentation_required(query)
 
             if requires_doc:
                 return {
@@ -636,7 +757,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
                 ungrounded_messages.append(SystemMessage(content=state["memory_context"]))
 
             ungrounded_messages.extend(format_chat_history_messages(state.get("chat_history", []), query))
-            ungrounded_messages.append(HumanMessage(content=f"User Query:\n{query}\n\nProvide a comprehensive, sensible, and structured response:"))
+            ungrounded_messages.append(HumanMessage(content=query))
 
             try:
                 resp = await model.ainvoke(ungrounded_messages)

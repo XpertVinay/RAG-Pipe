@@ -24,6 +24,18 @@
       headers['X-Device-Fingerprint'] = API.getDeviceFingerprint();
     }
 
+    const method = (options.method || 'GET').toUpperCase();
+    const stateChangingMethods = ['POST', 'PUT', 'PATCH', 'DELETE'];
+    if (stateChangingMethods.includes(method) && !headers['X-CSRF-Token']) {
+      let csrfToken = API.getCsrfToken ? API.getCsrfToken() : null;
+      if (!csrfToken && API.fetchCsrfToken && !url.includes('/csrf-token')) {
+        csrfToken = await API.fetchCsrfToken();
+      }
+      if (csrfToken) {
+        headers['X-CSRF-Token'] = csrfToken;
+      }
+    }
+
     const res = await fetch(url, { ...options, headers });
 
     // Handle 401 Unauthorized with token refresh retry

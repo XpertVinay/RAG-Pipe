@@ -1,40 +1,57 @@
 /* ==========================================================================
    Modern Production RAG Agent Design System & Multi-Theme Tokens
-   Themes: Midnight Obsidian (Dark), Cyber Neon, Sunset Solar, Arctic Light
+   Themes: Obsidian Synthetics (Dark), Cyber Neon, Sunset Solar, Arctic Light
    ========================================================================== */
 
 :root,
 [data-theme="dark"] {
+  /* Typography Stacks */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 
-  /* Midnight Obsidian Palette */
+  /* Touch Target Standard */
+  --min-touch-target: 44px;
+
+  /* Obsidian Synthetics Core Surface Palette */
   --bg-primary: #070a13;
-  --bg-secondary: #0d1322;
-  --bg-tertiary: #141c30;
-  --bg-card: rgba(13, 19, 34, 0.78);
-  --bg-hover: rgba(30, 42, 68, 0.65);
-  --border-color: rgba(255, 255, 255, 0.09);
-  --border-focus: rgba(99, 102, 241, 0.7);
+  --bg-secondary: #0c1322;
+  --bg-tertiary: #111a2e;
+  --bg-surface: #0c1322;
+  --bg-surface-elevated: #16223b;
+  --bg-card: rgba(12, 19, 34, 0.85);
+  --bg-hover: rgba(76, 215, 246, 0.12);
+  --border-color: rgba(76, 215, 246, 0.14);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-focus: rgba(76, 215, 246, 0.7);
 
   /* High Contrast Typography */
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
 
-  /* Accent & Glow */
-  --accent-primary: #6366f1;
-  --accent-secondary: #a855f7;
-  --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #d946ef 100%);
-  --accent-glow: rgba(99, 102, 241, 0.32);
-  --accent-hover: #4f46e5;
-  --accent-subtle: rgba(99, 102, 241, 0.12);
+  /* Obsidian Synthetics Accents & Glow */
+  --accent-primary: #4cd7f6;
+  --accent-secondary: #4edea3;
+  --accent-tertiary: #d0bcff;
+  --accent-cyan: #4cd7f6;
+  --accent-emerald: #4edea3;
+  --accent-violet: #d0bcff;
+  --accent-gradient: linear-gradient(135deg, #4cd7f6 0%, #4edea3 50%, #d0bcff 100%);
+  --accent-glow: rgba(76, 215, 246, 0.28);
+  --accent-hover: #38bdf8;
+  --accent-subtle: rgba(76, 215, 246, 0.12);
 
   /* Status Colors */
-  --status-completed: #10b981;
-  --status-processing: #38bdf8;
+  --status-completed: #4edea3;
+  --status-processing: #4cd7f6;
   --status-queued: #fbbf24;
   --status-failed: #f43f5e;
+
+  /* Surface & Semantic Text Aliases */
+  --text-main: var(--text-primary);
+  --text-dim: var(--text-muted);
+  --bg-surface-hover: var(--bg-hover);
 
   /* Dimensions & Transitions */
   --radius-sm: 6px;
@@ -81,6 +98,12 @@
   --status-queued: #eab308;
   --status-failed: #f43f5e;
 
+  /* Surface & Semantic Text Aliases */
+  --text-main: var(--text-primary);
+  --text-dim: var(--text-muted);
+  --bg-surface: var(--bg-secondary);
+  --bg-surface-hover: var(--bg-hover);
+
   --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
   --shadow-md: 0 6px 20px 0 rgba(2, 6, 23, 0.7);
   --shadow-lg: 0 16px 36px -4px rgba(2, 6, 23, 0.85);
@@ -114,6 +137,12 @@
   --status-processing: #fb923c;
   --status-queued: #f59e0b;
   --status-failed: #f43f5e;
+
+  /* Surface & Semantic Text Aliases */
+  --text-main: var(--text-primary);
+  --text-dim: var(--text-muted);
+  --bg-surface: var(--bg-secondary);
+  --bg-surface-hover: var(--bg-hover);
 
   --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
   --shadow-md: 0 6px 20px 0 rgba(14, 9, 20, 0.7);
@@ -150,6 +179,12 @@
   --status-processing: #0284c7;
   --status-queued: #d97706;
   --status-failed: #dc2626;
+
+  /* Surface & Semantic Text Aliases */
+  --text-main: var(--text-primary);
+  --text-dim: var(--text-muted);
+  --bg-surface: #ffffff;
+  --bg-surface-hover: var(--bg-hover);
 
   --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06);
   --shadow-md: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
@@ -205,6 +240,11 @@ body {
 }
 
 /* App Layout */
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
 .app-container {
   display: flex;
   height: 100vh;

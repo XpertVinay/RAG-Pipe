@@ -1,0 +1,136 @@
+<!-- Top Workstation Header Bar -->
+<header class="chat-navbar workstation-navbar">
+  <div class="chat-nav-left">
+    <button id="mobile-sidebar-toggle" class="mobile-sidebar-toggle" title="Toggle navigation menu"
+      aria-label="Toggle navigation menu">
+      <span class="hamburger-bar"></span>
+      <span class="hamburger-bar"></span>
+      <span class="hamburger-bar"></span>
+    </button>
+    <div class="chat-title-group">
+      <h2 id="conv-title">Chat with Docs</h2>
+      <p id="conv-subtitle"></p>
+    </div>
+  </div>
+
+  <div class="chat-nav-right">
+    <!-- Profile Dropdown Menu (Only item on chat-navbar right) -->
+    <div class="profile-dropdown-container" id="profileDropdownContainer">
+      <button id="auth-user-btn" class="auth-user-pill profile-dropdown-trigger" type="button" aria-haspopup="true" aria-expanded="false" title="User Profile & Navigation Menu">
+        <span class="auth-avatar" id="auth-avatar-letter">👤</span>
+        <span id="auth-username-label">Sign In</span>
+        <span class="profile-dropdown-caret" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="profile-dropdown-menu" id="profileDropdownMenu" role="menu" aria-label="User profile and navigation options" style="display: none;">
+        <!-- Profile Card Header -->
+        <div class="profile-menu-header">
+          <div class="profile-menu-user-row">
+            <span class="auth-avatar profile-menu-avatar" id="profile-menu-avatar-letter">👤</span>
+            <div class="profile-menu-user-details">
+              <span class="profile-menu-username" id="profile-menu-username">demo_user</span>
+              <span class="profile-menu-role-badge" id="profile-menu-role">Guest</span>
+            </div>
+          </div>
+          <div class="profile-menu-email" id="profile-menu-email">Sign in to access all tools</div>
+        </div>
+
+        <div class="profile-menu-divider"></div>
+
+        <!-- 1. model name -->
+        <div class="profile-menu-model-row" title="Active Model / Provider">
+          <span class="status-pulse" style="color: var(--status-completed);"></span>
+          <div class="profile-menu-model-info">
+            <span class="profile-menu-model-label">Model</span>
+            <span id="provider-badge" class="profile-menu-model-val">OLLAMA / QWEN2.5:3B</span>
+          </div>
+        </div>
+
+        <!-- 2. pricing -->
+        <a href="/pricing" id="profile-pricing-link" class="profile-menu-item" role="menuitem" title="View Plans & Pricing">
+          <span class="profile-menu-item-icon">💎</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Pricing</span>
+            <span class="profile-menu-item-desc">Plans, tiers &amp; compute limits</span>
+          </div>
+        </a>
+
+        <!-- 3. Invites -->
+        <button id="open-org-btn" class="profile-menu-item" style="display: none;" role="menuitem"
+          title="Manage Organization & Invite Users (Admin Only)">
+          <span class="profile-menu-item-icon">🏢</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Invites</span>
+            <span class="profile-menu-item-desc">Teams, seats &amp; invitations</span>
+          </div>
+          <span class="profile-menu-badge admin-badge">Admin</span>
+        </button>
+
+        <!-- Multi-Agent & Audit (Super Admin / Admin items preserved in menu) -->
+        <button id="open-agents-btn" class="profile-menu-item nav-agents-btn"
+          title="Launch Multi-Agent Collaborative System (Super Admin Only)" style="display: none;" role="menuitem">
+          <span class="profile-menu-item-icon">🤖</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Multi-Agent</span>
+            <span class="profile-menu-item-desc">Collaborative agents</span>
+          </div>
+          <span class="profile-menu-badge superadmin-badge">Super Admin</span>
+        </button>
+
+        <button id="open-audit-risk-btn" class="profile-menu-item"
+          title="Business Risk Telemetry & Legal Audit Compliance (Admin Only)" style="display: none;" role="menuitem">
+          <span class="profile-menu-item-icon">🛡️</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Audit &amp; Risk</span>
+            <span class="profile-menu-item-desc">Compliance telemetry</span>
+          </div>
+          <span class="profile-menu-badge admin-badge">Admin</span>
+        </button>
+
+        <!-- 4. theme -->
+        <div class="profile-menu-theme-block">
+          <div class="profile-menu-theme-head">
+            <span class="profile-menu-item-icon">🎨</span>
+            <span class="profile-menu-item-title">Theme</span>
+            <span class="profile-theme-current" id="profile-current-theme-name">System</span>
+          </div>
+          <div class="profile-theme-options-grid" role="group" aria-label="Select color theme">
+            <button type="button" class="profile-theme-btn theme-option active" data-theme-choice="system" title="System Auto OS Sync">💻 Auto</button>
+            <button type="button" class="profile-theme-btn theme-option" data-theme-choice="dark" title="Midnight Obsidian">🌌 Dark</button>
+            <button type="button" class="profile-theme-btn theme-option" data-theme-choice="cyber" title="Cyber Neon">⚡ Cyber</button>
+            <button type="button" class="profile-theme-btn theme-option" data-theme-choice="sunset" title="Sunset Solar">🌅 Sunset</button>
+            <button type="button" class="profile-theme-btn theme-option" data-theme-choice="light" title="Arctic Clarity">☀️ Light</button>
+          </div>
+        </div>
+
+        <!-- 5. settings -->
+        <button id="open-settings-btn" class="profile-menu-item" type="button" role="menuitem" title="Model & Retrieval Configuration">
+          <span class="profile-menu-item-icon">⚙️</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Settings</span>
+            <span class="profile-menu-item-desc">Model &amp; retrieval parameters</span>
+          </div>
+        </button>
+
+        <div class="profile-menu-divider"></div>
+
+        <!-- User Account & JWT Tokens Trigger -->
+        <button id="profile-menu-tokens-btn" class="profile-menu-item" role="menuitem" title="User Account, Tokens & JWT Claims">
+          <span class="profile-menu-item-icon">🔑</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title">Account &amp; Tokens</span>
+            <span class="profile-menu-item-desc">Inspect JWT claims &amp; credentials</span>
+          </div>
+        </button>
+
+        <!-- Sign Out or Sign In action -->
+        <button id="profile-menu-logout-btn" class="profile-menu-item profile-menu-item-danger" role="menuitem" title="Sign out of your session">
+          <span class="profile-menu-item-icon" id="profile-menu-logout-icon">🚪</span>
+          <div class="profile-menu-item-content">
+            <span class="profile-menu-item-title" id="profile-menu-logout-label">Sign Out</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>

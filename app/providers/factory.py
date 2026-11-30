@@ -22,6 +22,7 @@ class ModelFactory:
 
     _chat_providers: Dict[str, BaseChatProvider] = {}
     _embedding_providers: Dict[str, BaseEmbeddingProvider] = {}
+    _cached_chat_models: Dict[str, BaseChatModel] = {}
 
     @classmethod
     def _init_providers(cls) -> None:
@@ -65,6 +66,18 @@ class ModelFactory:
                 f"Unknown or unsupported chat provider: '{name}'. Supported: {list(cls._chat_providers.keys())}"
             )
 
+        # Pool chat model instances when only standard inference args are used
+        poolable_keys = {"num_predict", "num_ctx", "keep_alive"}
+        extra_keys = set(kwargs.keys()) - poolable_keys
+        cache_key = None
+        if not extra_keys:
+            num_pred = kwargs.get("num_predict", "")
+            num_ctx = kwargs.get("num_ctx", "")
+            cache_key = f"{name}:{(model_name or 'default').lower()}:{round(float(temperature), 2)}:{bool(streaming)}:{num_pred}:{num_ctx}"
+            cached_model = cls._cached_chat_models.get(cache_key)
+            if cached_model is not None:
+                return cached_model
+
         logger.info(f"Instantiating chat model with provider='{name}', model='{model_name or 'default'}'")
         chat_model = provider.get_chat_model(
             model_name=model_name,
@@ -84,6 +97,9 @@ class ModelFactory:
                     chat_model.callbacks.append(handler)
             elif hasattr(current_callbacks, "add_handler"):
                 current_callbacks.add_handler(handler)
+
+        if cache_key is not None:
+            cls._cached_chat_models[cache_key] = chat_model
 
         return chat_model
 

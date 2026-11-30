@@ -45,6 +45,9 @@ class EvidenceExtractor:
                 logger.warning(f"Error reading file {file_path}: {e}")
                 page_text = ""
 
+        if page_text:
+            page_text = page_text.replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
+
         return page_text, total_pages, target_page
 
     @staticmethod
@@ -56,18 +59,21 @@ class EvidenceExtractor:
         """Compute matching phrases and query token overlap to score each line in page text."""
         match_phrases: List[str] = []
         if chunk_content:
-            for s in re.split(r"[\n.]+", chunk_content):
+            chunk_clean_text = chunk_content.replace("\r\n", "\n").replace("\r", "\n")
+            for s in re.split(r"[\n.]+", chunk_clean_text):
                 s_clean = s.strip()
                 if len(s_clean) >= 15:
                     match_phrases.append(s_clean.lower())
 
         query_tokens = [t.lower() for t in re.findall(r"\w+", query or "") if len(t) > 3]
 
-        raw_lines = page_text.split("\n")
+        clean_text = (page_text or "").replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
+        raw_lines = clean_text.split("\n")
         highlight_lines: List[EvidenceHighlightLine] = []
 
         for idx, line in enumerate(raw_lines, start=1):
-            line_clean = line.strip()
+            sanitized_line = re.sub(r"[\r\x00-\x08\x0B\x0C\x0E-\x1F]", "", line)
+            line_clean = sanitized_line.strip()
             line_lower = line_clean.lower()
             is_match = False
             score = 0.0
@@ -90,7 +96,7 @@ class EvidenceExtractor:
             highlight_lines.append(
                 EvidenceHighlightLine(
                     line_number=idx,
-                    text=line,
+                    text=sanitized_line,
                     is_match=is_match,
                     score=score,
                 )

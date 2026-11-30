@@ -13,6 +13,7 @@ from app.services.guardrail_service import guardrail_service
 
 from app import database
 from app.agent.graph import rag_agent_app
+from app.agent.prompts import is_documentation_required
 from app.agent.state import AgentState
 from app.agent.streaming import stream_rag_agent
 from app.config import get_settings
@@ -426,11 +427,7 @@ async def ask_query(
     generation_grounded = final_state.get("generation_grounded", True)
     consulted_memories = final_state.get("consulted_memories", [])
 
-    requires_doc_patterns = [
-        r"\b(secret code|confidential code|passcode|nda|contract clause|my invoice|my bill|my statement|uploaded file|attached document|page \d+|section \d+)\b",
-        r"\b(what is the secret|what's the secret|read the attached|summarize the attached|in the uploaded)\b",
-    ]
-    requires_doc = any(re.search(pat, request.message.lower()) for pat in requires_doc_patterns)
+    requires_doc = is_documentation_required(request.message)
     response_type = classify_response_type(intent, documents, is_relevant, citations, requires_doc=requires_doc)
     generation_grounded = bool(documents and is_relevant and citations)
 

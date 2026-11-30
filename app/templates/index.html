@@ -1,15 +1,44 @@
 {% extends "base.html" %}
 
-{% block title %}RAG Agent — Grounded Multi-File Workspaces & Intelligence{% endblock %}
+{% block title %}RAG Agent — Obsidian Synthetics Intelligence Workstation{% endblock %}
 
 {% block content %}
-<div class="app-container">
-  {% include "components/sidebar.html" %}
-
+<div class="workstation-container app-container" id="workstation-container">
   <!-- Mobile Sidebar Backdrop Overlay -->
   <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
 
-  {% include "components/chat.html" %}
+  <!-- PANE 1: Left Navigation & Workspaces -->
+  {% include "components/sidebar.html" %}
+
+  <!-- PANE 2: Center Workstation Area (Hosts Switchable Views) -->
+  <main class="workstation-center main-chat" id="workstation-center">
+    <!-- Navbar with Model Badge, Room Selector, and Profile -->
+    {% include "components/workstation_header.html" %}
+
+    <!-- View Container: Switchable between Chat, Vault, and Agents -->
+    <div class="views-wrapper" id="views-wrapper">
+      <!-- View 1: Active Interactive Chat -->
+      <section id="view-chat" class="app-view active" aria-label="Interactive RAG Chat">
+        {% include "components/views/chat_view.html" %}
+      </section>
+
+      <!-- View 2: Dedicated Document Vault -->
+      <section id="view-vault" class="app-view" aria-label="Document Vault & Indexing" style="display: none;">
+        {% include "components/views/vault_view.html" %}
+      </section>
+
+      <!-- View 3: Multi-Agent Orchestration & Workflow -->
+      <section id="view-agents" class="app-view" aria-label="Multi-Agent Orchestration" style="display: none;">
+        {% include "components/views/agents_view.html" %}
+      </section>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar (Visible on mobile/tablet < 768px) -->
+    {% include "components/mobile_nav.html" %}
+  </main>
+
+  <!-- PANE 3: Right Workstation Evidence Inspector (Desktop Column / Mobile Drawer) -->
+  {% include "components/evidence_inspector.html" %}
 </div>
 
 <!-- Modal Dialog Partials -->

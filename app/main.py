@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from app.api import api_router
 from app.api.health import router as health_router
 from app.config import get_settings
+from app.core.csrf import CSRFProtectionMiddleware, csrf_router
 from app.core.exceptions import (
     RAGException,
     global_exception_handler,
@@ -86,9 +87,22 @@ async def lifespan(app: FastAPI):
     start_embedded_worker()
     event_broadcaster.start_listener()
 
+    # Non-blocking Ollama model warmup to eliminate cold-start latency for first web user
+    warmup_task = None
+    if getattr(settings, "USE_LOCAL_LLM", True) and getattr(settings, "OLLAMA_WARMUP_ON_STARTUP", True):
+        if (settings.DEFAULT_CHAT_PROVIDER or "").lower() == "ollama":
+            import asyncio
+            from app.providers.factory import ModelFactory
+            ModelFactory._init_providers()
+            ollama_prov = ModelFactory._chat_providers.get("ollama")
+            if ollama_prov and hasattr(ollama_prov, "warmup_models"):
+                warmup_task = asyncio.create_task(ollama_prov.warmup_models())
+
     yield
 
     logger.info("Shutting down RAG Agent...")
+    if warmup_task and not warmup_task.done():
+        warmup_task.cancel()
     await event_broadcaster.stop_listener()
     await stop_mandate_sync_scheduler()
     await stop_embedded_worker()
@@ -105,6 +119,9 @@ app = FastAPI(
 
 # GZip Compression Middleware (compresses responses > 1KB)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# CSRF Protection Middleware for cookie-authenticated state-changing requests
+app.add_middleware(CSRFProtectionMiddleware)
 
 # Hardened CORS Middleware (avoid invalid wildcard credentials)
 is_wildcard = "*" in settings.allowed_origins_list
@@ -154,7 +171,6 @@ templates_dir = (
     if settings.should_use_optimized_assets and (BASE_DIR / "templates_dist").exists()
     else str(BASE_DIR / "templates")
 )
-@lru_cache(maxsize=1)
 def get_asset_manifest() -> dict:
     """Load asset optimization manifest with fallback defaults."""
     manifest_file = BASE_DIR / "static" / "dist" / "manifest.json"
@@ -185,6 +201,7 @@ templates.env.globals["get_asset_manifest"] = get_asset_manifest
 
 # Mount API routes (includes official /api/v1/* and legacy /api/* compatibility)
 app.include_router(api_router)
+app.include_router(csrf_router)
 
 # Mount root /health endpoint for reverse proxies (Nginx), Docker healthchecks, and load balancers
 app.include_router(health_router)
@@ -207,28 +224,39 @@ _PRICING_CACHE_TIME: float = 0.0
 
 @app.get("/", response_class=HTMLResponse, tags=["ui"], dependencies=[Depends(public_rate_limiter)])
 async def render_dashboard(request: Request):
-    """Render the main server-side Jinja2 dashboard with in-memory response caching."""
+    """Render the main server-side Jinja2 dashboard."""
     global _CACHED_DASHBOARD_HTML, _DASHBOARD_CACHE_TIME
+    # If production mode and cache is fresh, return cached
+    is_prod = settings.APP_ENV.lower() == "production"
     now = time.time()
-    if _CACHED_DASHBOARD_HTML is None or (now - _DASHBOARD_CACHE_TIME > 60.0):
-        resp = templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={
-                "app_name": settings.APP_NAME,
-                "default_provider": settings.DEFAULT_CHAT_PROVIDER,
-                "default_model": settings.DEFAULT_CHAT_MODEL,
+    if is_prod and _CACHED_DASHBOARD_HTML is not None and (now - _DASHBOARD_CACHE_TIME < 60.0):
+        return HTMLResponse(
+            content=_CACHED_DASHBOARD_HTML,
+            headers={
+                "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
             },
         )
-        _CACHED_DASHBOARD_HTML = resp.body.decode("utf-8")
-        _DASHBOARD_CACHE_TIME = now
 
-    return HTMLResponse(
-        content=_CACHED_DASHBOARD_HTML,
-        headers={
-            "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+    resp = templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={
+            "app_name": settings.APP_NAME,
+            "default_provider": settings.DEFAULT_CHAT_PROVIDER,
+            "default_model": settings.DEFAULT_CHAT_MODEL,
         },
     )
+    html_content = resp.body.decode("utf-8")
+    if is_prod:
+        _CACHED_DASHBOARD_HTML = html_content
+        _DASHBOARD_CACHE_TIME = now
+
+    headers = (
+        {"Cache-Control": "public, max-age=60, stale-while-revalidate=300"}
+        if is_prod
+        else {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
+    )
+    return HTMLResponse(content=html_content, headers=headers)
 
 
 @app.get("/pricing", response_class=HTMLResponse, tags=["ui"], dependencies=[Depends(public_rate_limiter)])

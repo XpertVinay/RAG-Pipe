@@ -1,0 +1,461 @@
+/* ==========================================================================
+   Obsidian Synthetics — Dedicated Views & Mobile Navigation Bar
+   1. Document Vault View (.view-vault)
+   2. Multi-Agent Orchestration View (.view-agents)
+   3. Mobile Bottom Navigation Bar (#mobile-bottom-nav)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Document Vault View
+   -------------------------------------------------------------------------- */
+.vault-view-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  padding: 24px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.vault-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.vault-header-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vault-header-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Vault Upload Dropzone */
+.vault-dropzone-card {
+  border: 2px dashed var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 32px 20px;
+  text-align: center;
+  background-color: var(--bg-card);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: all var(--transition-normal);
+  margin-bottom: 24px;
+  position: relative;
+}
+
+.vault-dropzone-card:hover,
+.vault-dropzone-card.dragover {
+  border-color: var(--accent-cyan);
+  background-color: rgba(76, 215, 246, 0.05);
+  box-shadow: 0 0 20px var(--accent-glow);
+}
+
+.vault-dropzone-icon {
+  font-size: 36px;
+  color: var(--accent-cyan);
+  margin-bottom: 12px;
+  display: block;
+}
+
+.vault-dropzone-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.vault-dropzone-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Vault Filter Chips */
+.vault-filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.vault-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: var(--min-touch-target);
+  border-radius: var(--radius-full);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.vault-filter-chip:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vault-filter-chip.active {
+  background: rgba(76, 215, 246, 0.15);
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* Document Cards Grid */
+.vault-docs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.vault-doc-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-normal);
+}
+
+.vault-doc-card:hover {
+  border-color: var(--accent-cyan);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md), 0 0 16px var(--accent-glow);
+}
+
+.vault-doc-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vault-doc-icon {
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.vault-doc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.vault-doc-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.vault-doc-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.vault-doc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.vault-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vault-status-pill.completed {
+  background: rgba(78, 222, 163, 0.15);
+  color: var(--accent-emerald);
+}
+
+.vault-status-pill.processing {
+  background: rgba(76, 215, 246, 0.15);
+  color: var(--accent-cyan);
+}
+
+.vault-status-pill.queued {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--status-queued);
+}
+
+.vault-status-pill.failed {
+  background: rgba(244, 63, 94, 0.15);
+  color: var(--status-failed);
+}
+
+/* --------------------------------------------------------------------------
+   2. Multi-Agent Orchestration View
+   -------------------------------------------------------------------------- */
+.agents-view-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  padding: 24px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.agents-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.agents-header-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agents-header-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* 6-Stage Workflow Ribbon */
+.agents-workflow-ribbon {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  margin-bottom: 24px;
+}
+
+.agent-stage-step {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  transition: all var(--transition-fast);
+}
+
+.agent-stage-step.active {
+  background: rgba(76, 215, 246, 0.12);
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.agent-stage-step.completed {
+  background: rgba(78, 222, 163, 0.12);
+  border-color: var(--accent-emerald);
+}
+
+.agent-stage-step-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.agent-stage-step-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Agent Launch Card & Input */
+.agent-launch-card {
+  padding: 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.agent-launch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--min-touch-target);
+  padding: 10px 20px;
+  border-radius: var(--radius-md);
+  background: var(--accent-gradient);
+  color: #070a13;
+  font-weight: 700;
+  font-size: 13px;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  align-self: flex-start;
+}
+
+.agent-launch-btn:hover {
+  opacity: 0.95;
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+/* Agent Telemetry & Terminal Console */
+.agent-telemetry-console {
+  background: #050811;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-height: 320px;
+  overflow-y: auto;
+  line-height: 1.6;
+}
+
+.telemetry-line {
+  margin-bottom: 4px;
+  display: flex;
+  gap: 8px;
+}
+
+.telemetry-timestamp {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.telemetry-msg {
+  color: var(--accent-cyan);
+}
+
+/* --------------------------------------------------------------------------
+   3. Mobile Bottom Navigation Bar (#mobile-bottom-nav)
+   -------------------------------------------------------------------------- */
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 52px;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  display: none;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 1000;
+  padding: 0 8px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.mobile-nav-item {
+  flex: 1;
+  height: 100%;
+  min-height: var(--min-touch-target);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--transition-fast);
+  position: relative;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-nav-icon {
+  font-size: 18px;
+  line-height: 1;
+  transition: transform var(--transition-fast);
+}
+
+.mobile-nav-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.mobile-nav-item:hover,
+.mobile-nav-item:focus {
+  color: var(--text-primary);
+}
+
+.mobile-nav-item.active {
+  color: var(--accent-cyan);
+}
+
+.mobile-nav-item.active .mobile-nav-icon {
+  transform: translateY(-1px);
+}
+
+.mobile-nav-item.active::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 25%;
+  right: 25%;
+  height: 2px;
+  background: var(--accent-gradient);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+
+/* Media Query: Display mobile bottom nav on screens < 768px */
+@media screen and (max-width: 767px) {
+  .mobile-bottom-nav {
+    display: flex;
+    height: 52px;
+  }
+  /* Padding on views wrapper so content isn't obscured by fixed bottom nav */
+  .views-wrapper {
+    padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+  .vault-view-container,
+  .agents-view-container {
+    padding: 14px;
+    padding-bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+}

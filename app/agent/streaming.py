@@ -18,8 +18,11 @@ from app.agent.prompts import (
     analyze_query_meaning,
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
+    is_documentation_required,
 )
 from app.agent.state import AgentState
+from app.config import get_settings
+from app.core.llm_cache import CachedLLMResponse, llm_concurrency_limiter, llm_response_cache
 from app.core.logging import logger
 from app.core.security import sanitize_retrieved_text
 from app.memory.manager import memory_manager
@@ -172,12 +175,86 @@ async def stream_rag_agent(
 
     citations_list: List[Dict[str, Any]] = []
     accumulated_answer: str = ""
+    settings = get_settings()
+    eff_provider = (provider or settings.DEFAULT_CHAT_PROVIDER).lower()
+    eff_model = model or settings.DEFAULT_CHAT_MODEL
+    cache_eligible = (
+        getattr(settings, "LLM_RESPONSE_CACHE_ENABLED", True)
+        and temperature <= 0.3
+        and not chat_history
+        and not detect_visualization_need(query)
+    )
+    cache_key = (
+        llm_response_cache.make_key(
+            query=query,
+            room_id=room_id,
+            document_ids=document_ids,
+            provider=eff_provider,
+            model=eff_model,
+            top_k=top_k,
+        )
+        if cache_eligible
+        else None
+    )
+
+    if cache_key:
+        cached = llm_response_cache.get(cache_key)
+        if cached is not None:
+            logger.info(f"LLMResponseCache HIT for query='{query[:40]}' (provider={eff_provider}, model={eff_model})")
+            yield format_sse("status", {"message": "Retrieved cached response..."})
+            if cached.citations:
+                yield format_sse("citations", {"citations": cached.citations})
+            meta_payload = {
+                "conversation_id": conversation_id,
+                "response_type": cached.response_type,
+                "intent": cached.intent,
+                "semantic_intent": cached.semantic_intent,
+                "semantic_intent_label": cached.semantic_intent_label,
+                "meaning_query": cached.meaning_query,
+                "has_citations": len(cached.citations) > 0,
+                "citation_count": len(cached.citations),
+                "generation_grounded": cached.generation_grounded,
+                "has_visualization": False,
+                "visualization": None,
+                "provider": eff_provider,
+                "model": eff_model,
+                "cache_hit": True,
+            }
+            yield format_sse("meta", meta_payload)
+            chunk_size = 24
+            for i in range(0, len(cached.answer), chunk_size):
+                yield format_sse("token", {"token": cached.answer[i : i + chunk_size]})
+                await asyncio.sleep(0.005)
+            if conversation_id and cached.answer:
+                try:
+                    from app import database
+                    async with database.AsyncSessionLocal() as db:
+                        db.add(
+                            Message(
+                                conversation_id=conversation_id,
+                                role="assistant",
+                                content=cached.answer,
+                                citations=cached.citations,
+                                metadata_info=meta_payload,
+                            )
+                        )
+                        await db.commit()
+                except Exception as db_err:
+                    logger.warning(f"Failed to persist cached assistant message: {db_err}")
+            yield format_sse("done", {
+                "answer": cached.answer,
+                "citations": cached.citations,
+                "visualization": None,
+                **meta_payload,
+            })
+            return
 
     try:
-        yield format_sse("status", {"message": "Thinking..."})
+        yield format_sse("status", {"message": "Searching documents & preparing inference..."})
 
-        # Run workflow up to retrieval & evaluation
-        final_state = await rag_agent_app.ainvoke(initial_state)
+        async with llm_concurrency_limiter.acquire():
+            # Run workflow up to retrieval & evaluation
+            final_state = await rag_agent_app.ainvoke(initial_state)
 
         intent = final_state.get("intent", "qa")
 
@@ -248,11 +325,7 @@ async def stream_rag_agent(
         visualization_data = final_state.get("visualization")
 
         # Evaluate if query explicitly requires missing proprietary documentation
-        requires_doc_patterns = [
-            r"\b(secret code|confidential code|passcode|nda|contract clause|my invoice|my bill|my statement|uploaded file|attached document|page \d+|section \d+)\b",
-            r"\b(what is the secret|what's the secret|read the attached|summarize the attached|in the uploaded)\b",
-        ]
-        requires_doc = any(re.search(pat, query.lower()) for pat in requires_doc_patterns)
+        requires_doc = is_documentation_required(query)
 
         is_app_create = final_state.get("is_app_creation", False) or (intent == "app_creation")
         suggested_app_name = final_state.get("suggested_app_name") or "Custom Application Project"
@@ -362,15 +435,25 @@ async def stream_rag_agent(
                 yield format_sse("token", {"token": token})
 
         elif intent == "greeting":
-            greeting_messages = [SystemMessage(content=GREETING_SYSTEM_PROMPT)]
-            if memory_context:
-                greeting_messages.append(SystemMessage(content=memory_context))
-            greeting_messages.extend(format_chat_history_messages(chat_history, query))
-            greeting_messages.append(HumanMessage(content=query))
+            if getattr(settings, "FAST_GREETING_ENABLED", True):
+                fast_greeting = (
+                    "Hello! I'm your AI assistant. Ask me anything about your uploaded documents, "
+                    "or let me know how I can help you today."
+                )
+                accumulated_answer = fast_greeting
+                for word in fast_greeting.split(" "):
+                    yield format_sse("token", {"token": word + " "})
+                    await asyncio.sleep(0.005)
+            else:
+                greeting_messages = [SystemMessage(content=GREETING_SYSTEM_PROMPT)]
+                if memory_context:
+                    greeting_messages.append(SystemMessage(content=memory_context))
+                greeting_messages.extend(format_chat_history_messages(chat_history, query))
+                greeting_messages.append(HumanMessage(content=query))
 
-            async for token in safe_stream_tokens(chat_model, greeting_messages):
-                accumulated_answer += token
-                yield format_sse("token", {"token": token})
+                async for token in safe_stream_tokens(chat_model, greeting_messages):
+                    accumulated_answer += token
+                    yield format_sse("token", {"token": token})
 
         needs_vis = final_state.get("needs_visualization", False) or detect_visualization_need(query)
 
@@ -389,7 +472,7 @@ async def stream_rag_agent(
                 if memory_context:
                     ungrounded_messages.append(SystemMessage(content=memory_context))
                 ungrounded_messages.extend(format_chat_history_messages(chat_history, query))
-                ungrounded_messages.append(HumanMessage(content=f"User Query:\n{query}\n\nProvide a comprehensive, sensible, and structured response:"))
+                ungrounded_messages.append(HumanMessage(content=query))
 
                 async for token in safe_stream_tokens(chat_model, ungrounded_messages):
                     accumulated_answer += token
@@ -505,6 +588,43 @@ async def stream_rag_agent(
             "suggested_app_name": suggested_app_name,
             "retrieval_retry_count": retrieval_retry_count,
             "generation_grounded": generation_grounded,
+            "provider": provider,
+            "model": model,
+        })
+
+        # Populate LLM response cache for eligible single-turn queries
+        if (
+            cache_key
+            and accumulated_answer
+            and intent not in ("greeting", "guardrail_blocked", "app_creation")
+            and not visualization_data
+        ):
+            llm_response_cache.put(
+                CachedLLMResponse(
+                    cache_key=cache_key,
+                    answer=accumulated_answer,
+                    citations=citations_list,
+                    response_type=response_type,
+                    intent=intent,
+                    semantic_intent=semantic_intent,
+                    semantic_intent_label=semantic_intent_label,
+                    meaning_query=meaning_query,
+                    generation_grounded=generation_grounded,
+                    room_id=room_id,
+                    document_ids=tuple(sorted(document_ids)) if document_ids else (),
+                )
+            )
+
+    except TimeoutError as te:
+        logger.warning(f"Local LLM concurrency bulkhead timeout: {te}")
+        busy_msg = "The local AI server is currently handling high traffic. Please wait a few seconds and try again."
+        yield format_sse("error", {"message": busy_msg, "retry_after": 5})
+        yield format_sse("done", {
+            "answer": busy_msg,
+            "citations": [],
+            "conversation_id": conversation_id,
+            "response_type": "rate_limited",
+            "intent": "error",
             "provider": provider,
             "model": model,
         })

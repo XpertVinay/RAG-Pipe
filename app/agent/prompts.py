@@ -2,12 +2,15 @@
 
 from app.agent.meaning import (
     COMMON_STOPWORDS,
+    META_QUERY_TOKENS,
+    REQUIRES_DOC_PATTERNS,
     MeaningProfile,
     analyze_query_meaning,
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
     extract_meaning_query,
     is_anaphoric_query,
+    is_documentation_required,
     is_topic_shift,
 )
 
@@ -42,7 +45,7 @@ GROUNDED_RAG_USER_PROMPT = """Question: {query}
 {context}
 </retrieved_context>
 
-Answer based solely on the context above:"""
+Answer based solely on the context above. Provide a comprehensive, detailed, and well-structured response that thoroughly addresses the question:"""
 
 QUERY_REWRITE_SYSTEM_PROMPT = """You are a search query optimizer for vector retrieval. Given a conversation history and a user's latest query:
 1. If the latest query introduces a NEW or DIFFERENT topic, output the query UNCHANGED. Do NOT incorporate past conversation topics.
