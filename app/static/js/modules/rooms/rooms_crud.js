@@ -336,11 +336,25 @@
     const createProjectBtn = document.getElementById('create-project-btn');
     const addProjectBannerBtn = document.getElementById('add-project-banner-btn');
 
-    const openProjModal = () => {
-      if (!RAG.state.currentRoomId) {
-        RAG.utils.showToast('Please select a workspace room first', 'info');
+    const openProjModal = async () => {
+      const currentUser = API.getCurrentUser();
+      if (!currentUser) {
+        if (RAG.auth?.showAuthModal) {
+          RAG.auth.showAuthModal('signin', 'Sign in to create or manage projects.');
+        } else {
+          document.getElementById('auth-modal')?.classList.add('active');
+        }
         return;
       }
+
+      if (!RAG.state.currentRoomId && RAG.rooms?.ensureDefaultRoom) {
+        await RAG.rooms.ensureDefaultRoom();
+      }
+      if (!RAG.state.currentRoomId) {
+        RAG.utils.showToast('Unable to initialize workspace for project.', 'error');
+        return;
+      }
+
       projectForm?.reset();
       document.getElementById('project-id-input').value = '';
       document.getElementById('project-modal-title').textContent = 'New Project';
@@ -403,7 +417,7 @@
           RAG.utils.showToast(`Project "${name}" created!`, 'success');
         }
         closeProjModal();
-        await RAG.rooms.loadRoomItems(roomId, RAG.state.roomFilter || 'all');
+        await RAG.rooms.loadRoomItems(roomId, 'projects');
       } catch (err) {
         RAG.utils.showToast(err.message || 'Failed to save project', 'error');
       }
@@ -484,7 +498,7 @@
       if (RAG.state.activeProjectId === projectId) {
         window.clearActiveProjectScope();
       }
-      await RAG.rooms.loadRoomItems(roomId, RAG.state.roomFilter || 'all');
+      await RAG.rooms.loadRoomItems(roomId, 'projects');
     } catch (err) {
       RAG.utils.showToast(err.message || 'Failed to delete project', 'error');
     }

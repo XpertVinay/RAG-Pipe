@@ -8,12 +8,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const RAG = window.RAG || {};
 
   // Sidebar Tabs Navigation
-  const tabBtnRooms = document.getElementById('tab-btn-rooms');
   const tabBtnDocs = document.getElementById('tab-btn-docs');
   const tabBtnHistory = document.getElementById('tab-btn-history');
   const tabBtnMemory = document.getElementById('tab-btn-memory');
   const tabBtnAgents = document.getElementById('tab-btn-agents');
-  const panelRooms = document.getElementById('panel-rooms');
   const panelDocs = document.getElementById('panel-docs');
   const panelHistory = document.getElementById('panel-history');
   const panelMemory = document.getElementById('panel-memory');
@@ -33,27 +31,30 @@ document.addEventListener('DOMContentLoaded', () => {
       user && token && (user.role === 'admin' || user.role === 'staff' || user.role === 'staffs' || isSuperAdmin)
     );
 
-    if (tabName === 'agents' && !isSuperAdmin) {
-      tabName = 'rooms';
+    if (tabName === 'rooms' || tabName === 'chats' || tabName === 'projects') {
+      tabName = 'history';
+    } else if (tabName === 'agents' && !isSuperAdmin) {
+      tabName = 'history';
     } else if (tabName === 'memory' && !isAdminOrStaff) {
-      tabName = 'rooms';
+      tabName = 'history';
     }
 
-    [tabBtnRooms, tabBtnDocs, tabBtnHistory, tabBtnMemory, tabBtnAgents].forEach((b) => b?.classList.remove('active'));
-    [panelRooms, panelDocs, panelHistory, panelMemory, panelAgents].forEach((p) => p?.classList.remove('active'));
+    [tabBtnDocs, tabBtnHistory, tabBtnMemory, tabBtnAgents].forEach((b) => {
+      b?.classList.remove('active');
+      b?.setAttribute('aria-selected', 'false');
+    });
+    [panelDocs, panelHistory, panelMemory, panelAgents].forEach((p) => p?.classList.remove('active'));
 
     const activeBtn = document.getElementById(`tab-btn-${tabName}`);
     if (activeBtn) {
       activeBtn.classList.add('active');
+      activeBtn.setAttribute('aria-selected', 'true');
       if (activeBtn.scrollIntoView) {
         activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       }
     }
 
-    if (tabName === 'rooms') {
-      panelRooms?.classList.add('active');
-      if (RAG.rooms?.loadRooms) RAG.rooms.loadRooms();
-    } else if (tabName === 'docs') {
+    if (tabName === 'docs') {
       panelDocs?.classList.add('active');
       if (RAG.documents?.loadDocuments) RAG.documents.loadDocuments();
     } else if (tabName === 'memory') {
@@ -65,10 +66,12 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       panelHistory?.classList.add('active');
       if (RAG.history?.loadConversations) RAG.history.loadConversations();
+      if (RAG.state.currentRoomId && RAG.rooms?.loadRoomItems) {
+        RAG.rooms.loadRoomItems(RAG.state.currentRoomId, 'projects');
+      }
     }
   }
 
-  tabBtnRooms?.addEventListener('click', () => switchSidebarTab('rooms'));
   tabBtnDocs?.addEventListener('click', () => switchSidebarTab('docs'));
   tabBtnHistory?.addEventListener('click', () => switchSidebarTab('history'));
   tabBtnMemory?.addEventListener('click', () => switchSidebarTab('memory'));

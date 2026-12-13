@@ -21,6 +21,7 @@
 
     RAG.state.currentRoomId = null;
     RAG.state.currentRoom = null;
+    RAG.state.activeProjectId = null;
     RAG.state.currentConversationId = null;
     RAG.state.activeDocuments = [];
     RAG.state.rooms = [];
@@ -28,24 +29,16 @@
 
     if (RAG.auth.updateAuthUI) RAG.auth.updateAuthUI();
 
-    const bannerRoomName = document.getElementById('banner-room-name');
-    if (bannerRoomName) bannerRoomName.textContent = 'Workspace';
-
-    const bannerRoomFiles = document.getElementById('banner-room-files');
-    if (bannerRoomFiles) bannerRoomFiles.innerHTML = '';
+    const activeProjectPill = document.getElementById('sidebar-active-project-pill');
+    if (activeProjectPill) activeProjectPill.style.display = 'none';
+    const projectsList = document.getElementById('projects-list');
+    if (projectsList) projectsList.innerHTML = '<div class="sidebar-muted-empty">Sign in to manage projects.</div>';
 
     const convTitle = document.getElementById('conv-title');
-    if (convTitle) convTitle.textContent = 'Document Q&A Session';
+    if (convTitle) convTitle.textContent = 'RAG Agent';
 
     const convSubtitle = document.getElementById('conv-subtitle');
-    if (convSubtitle) convSubtitle.textContent = 'Strictly grounded answers with verifiable source attribution';
-
-    const refCountBadge = document.getElementById('ref-count-badge');
-    if (refCountBadge) refCountBadge.textContent = '0';
-    const refCardsGrid = document.getElementById('ref-cards-grid');
-    if (refCardsGrid) refCardsGrid.innerHTML = '';
-    const roomReferencesDrawer = document.getElementById('room-references-drawer');
-    if (roomReferencesDrawer) roomReferencesDrawer.style.display = 'none';
+    if (convSubtitle) convSubtitle.textContent = '';
 
     if (RAG.chat?.showWelcomeScreen) {
       RAG.chat.showWelcomeScreen();

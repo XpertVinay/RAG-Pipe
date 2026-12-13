@@ -1,13 +1,23 @@
-<!-- Left Sidebar: Multi-File Workspaces, Documents & History -->
+<!-- Left Sidebar: Projects, Chats, Files & Role-Gated Tools -->
 <aside id="sidebar" class="sidebar">
   <div class="sidebar-header">
     <div class="logo-badge">
-      <div class="logo-icon">⚡</div>
+      <div class="logo-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+      </div>
       <span>RAG Agent</span>
     </div>
     <div class="sidebar-header-actions">
-      <button id="new-chat-btn" class="btn btn-outline" title="Start a fresh conversation">
-        <span>+</span> <span class="btn-text">New Chat</span>
+      <button id="new-chat-btn" class="btn btn-outline new-chat-pill-btn" title="Start a new chat">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+        <span class="btn-text">New Chat</span>
       </button>
       <button id="sidebar-close-btn" class="sidebar-close-btn" title="Close sidebar" aria-label="Close sidebar">
         ✕
@@ -16,68 +26,57 @@
   </div>
 
   <!-- Sidebar Navigation Tabs -->
-  <div class="sidebar-tabs">
-    <button class="sidebar-tab active" id="tab-btn-rooms" data-tab="rooms" title="Workspaces & Rooms">
-      <span class="tab-icon">🏠</span>
-      <span class="tab-label">Rooms</span>
-      <span id="tab-rooms-badge" class="tab-badge">0</span>
+  <div class="sidebar-tabs" role="tablist" aria-label="Sidebar sections">
+    <button class="sidebar-tab active" id="tab-btn-history" data-tab="history" role="tab" aria-selected="true"
+      title="Chats &amp; Projects">
+      <span class="tab-icon" aria-hidden="true">💬</span>
+      <span class="tab-label">Chats</span>
+      <span id="tab-history-badge" class="tab-badge">0</span>
     </button>
-    <button class="sidebar-tab" id="tab-btn-docs" data-tab="docs" title="Document Files">
-      <span class="tab-icon">📁</span>
+    <button class="sidebar-tab" id="tab-btn-docs" data-tab="docs" role="tab" aria-selected="false"
+      title="Document Files">
+      <span class="tab-icon" aria-hidden="true">📁</span>
       <span class="tab-label">Files</span>
       <span id="tab-docs-badge" class="tab-badge">0</span>
     </button>
-    <button class="sidebar-tab" id="tab-btn-history" data-tab="history" title="Chat History">
-      <span class="tab-icon">💬</span>
-      <span class="tab-label">History</span>
-      <span id="tab-history-badge" class="tab-badge">0</span>
-    </button>
-    <button class="sidebar-tab" id="tab-btn-memory" data-tab="memory"
-      title="Short & Long-Term Memory (Admin & Staff Only)" style="display: none;">
-      <span class="tab-icon">🧠</span>
+    <button class="sidebar-tab" id="tab-btn-memory" data-tab="memory" role="tab" aria-selected="false"
+      title="Short &amp; Long-Term Memory (Admin &amp; Staff Only)" style="display: none;">
+      <span class="tab-icon" aria-hidden="true">🧠</span>
       <span class="tab-label">Memory</span>
       <span id="tab-memory-badge" class="tab-badge">0</span>
     </button>
-    <button class="sidebar-tab" id="tab-btn-agents" data-tab="agents"
-      title="Multi-Agent Workflows & MCP (Super Admin Only)" style="display: none;">
-      <span class="tab-icon">🤖</span>
+    <button class="sidebar-tab" id="tab-btn-agents" data-tab="agents" role="tab" aria-selected="false"
+      title="Multi-Agent Workflows &amp; MCP (Super Admin Only)" style="display: none;">
+      <span class="tab-icon" aria-hidden="true">🤖</span>
       <span class="tab-label">Agents</span>
-      <span id="tab-agents-badge" class="tab-badge"
-        style="background: rgba(99, 102, 241, 0.3); color: #818cf8;">6</span>
+      <span id="tab-agents-badge" class="tab-badge">6</span>
     </button>
   </div>
 
-  <!-- Tab Panel 1: Room Workspaces (Multi-file grouping, Projects & Chats) -->
-  <div id="panel-rooms" class="tab-panel active">
-    <div class="docs-header" style="margin-bottom: 8px;">
-      <span class="docs-title">Workspaces / Rooms</span>
-      <div style="display: flex; gap: 4px;">
-        <button id="create-room-btn" class="btn btn-outline" style="font-size: 0.7rem; padding: 3px 6px;" title="Create new Room workspace">
-          + Room
-        </button>
-        <button id="create-project-btn" class="btn btn-outline" style="font-size: 0.7rem; padding: 3px 6px; color: #818cf8; border-color: rgba(99, 102, 241, 0.4);" title="Create new Project inside active room">
-          + Project
+  <!-- Tab Panel 1: Projects & Chats (Unified ChatGPT-inspired Sidebar) -->
+  <div id="panel-history" class="tab-panel active" role="tabpanel">
+    <!-- Chats Section -->
+    <div class="sidebar-chats-section">
+      <div class="sidebar-section-header">
+        <div class="sidebar-section-title-group">
+          <span class="docs-title">Chats</span>
+          <span id="history-count" class="docs-count">0 chats</span>
+        </div>
+        <button id="clear-all-data-btn" class="sidebar-mini-btn danger" type="button"
+          title="Delete all chats and conversational memories">
+          Clear
         </button>
       </div>
-    </div>
-
-    <!-- Hierarchy Filter: Room > Projects and/or Chats -->
-    <div class="room-filter-selector" style="display: flex; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 2px; margin-bottom: 10px;">
-      <button type="button" class="sidebar-room-filter-btn active" data-filter="all" style="flex: 1; text-align: center; border: none; background: var(--bg-secondary); color: var(--text-primary); font-size: 0.72rem; padding: 3px 0; border-radius: 4px; cursor: pointer; font-weight: 500;">All</button>
-      <button type="button" class="sidebar-room-filter-btn" data-filter="projects" style="flex: 1; text-align: center; border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem; padding: 3px 0; border-radius: 4px; cursor: pointer;">Projects</button>
-      <button type="button" class="sidebar-room-filter-btn" data-filter="chats" style="flex: 1; text-align: center; border: none; background: transparent; color: var(--text-muted); font-size: 0.72rem; padding: 3px 0; border-radius: 4px; cursor: pointer;">Chats</button>
-    </div>
-
-    <div id="rooms-list" class="docs-list">
-      <!-- Rendered via JavaScript -->
-      <div style="text-align: center; padding: 24px 10px; color: var(--text-muted); font-size: 0.82rem;">
-        Loading workspaces...
+      <div id="history-list" class="history-list">
+        <div class="history-empty">
+          <span>No chats yet.</span>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Tab Panel 2: Documents & Upload -->
-  <div id="panel-docs" class="tab-panel">
+  <div id="panel-docs" class="tab-panel" role="tabpanel">
     <!-- Drag & Drop Upload Area -->
     <div class="upload-section">
       <input type="file" id="file-input" multiple accept=".pdf,.docx,.txt,.md,.csv,.html" style="display: none;">
@@ -94,7 +93,7 @@
 
     <!-- Document Library Header -->
     <div class="docs-header">
-      <span class="docs-title">Indexed Documents</span>
+      <span class="docs-title">Indexed Files</span>
       <span id="docs-count" class="docs-count">Loading...</span>
     </div>
 
@@ -112,43 +111,18 @@
             <div class="skeleton-line skeleton-header"></div>
             <div class="skeleton-line skeleton-sub"></div>
           </div>
-          <div class="doc-skeleton-card">
-            <div class="skeleton-line skeleton-header"></div>
-            <div class="skeleton-line skeleton-sub"></div>
-          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Tab Panel 3: Chat History Sessions -->
-  <div id="panel-history" class="tab-panel">
-    <div class="docs-header"
-      style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-      <div>
-        <span class="docs-title">Saved Conversations</span>
-        <span id="history-count" class="docs-count">0 sessions</span>
-      </div>
-      <button id="clear-all-data-btn" class="btn btn-outline"
-        style="font-size: 0.7rem; padding: 3px 8px; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);"
-        title="Delete all conversation history and conversational memories">
-        🗑️ Clear All
-      </button>
-    </div>
-    <div id="history-list" class="history-list">
-      <div class="history-empty">
-        <span>No saved conversations yet.</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Tab Panel 4: Two-Tier Memory & Document Revaluation (Admin & Staff Only) -->
-  <div id="panel-memory" class="tab-panel">
+  <!-- Tab Panel 3: Two-Tier Memory & Document Revaluation (Admin & Staff Only) -->
+  <div id="panel-memory" class="tab-panel" role="tabpanel">
     <div class="docs-header" style="margin-bottom: 8px;">
       <span class="docs-title">Memory Context <span
-          style="font-size: 0.65rem; background: rgba(99, 102, 241, 0.2); color: var(--accent-primary); padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Admin
+          style="font-size: 0.72rem; background: var(--accent-subtle); color: var(--text-primary); padding: 2px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase;">Admin
           / Staff</span></span>
-      <button id="reval-mem-btn" class="btn btn-outline" style="font-size: 0.72rem; padding: 4px 8px;"
+      <button id="reval-mem-btn" class="btn btn-outline" style="font-size: 0.75rem; padding: 4px 10px;"
         title="Revaluate stale document contexts">
         🔄 Reval
       </button>
@@ -194,41 +168,41 @@
     </div>
   </div>
 
-  <!-- Tab Panel 5: Multi-Agent Workflows & MCP Tools -->
-  <div id="panel-agents" class="tab-panel">
+  <!-- Tab Panel 4: Multi-Agent Workflows & MCP Tools -->
+  <div id="panel-agents" class="tab-panel" role="tabpanel">
     <div class="docs-header" style="margin-bottom: 8px;">
       <span class="docs-title">Agent Workflows</span>
       <div style="display: flex; gap: 4px; align-items: center;">
         <button id="sidebar-clear-workflows-btn" class="btn btn-outline"
-          style="font-size: 0.68rem; padding: 3px 6px; color: #ef4444; border-color: rgba(239, 68, 68, 0.35); display: none;"
-          title="Clear all agent workflows & optimize DB (Super Admin & Admin only)">
+          style="font-size: 0.75rem; padding: 3px 8px; color: var(--text-primary); border-color: var(--border-color); display: none;"
+          title="Clear all agent workflows &amp; optimize DB (Super Admin &amp; Admin only)">
           🗑️ Clear
         </button>
         <button id="sidebar-clear-logs-btn" class="btn btn-outline"
-          style="font-size: 0.68rem; padding: 3px 6px; color: #f59e0b; border-color: rgba(245, 158, 11, 0.35); display: none;"
-          title="Clear system audit & execution logs (Super Admin & Admin only)">
+          style="font-size: 0.75rem; padding: 3px 8px; color: var(--text-primary); border-color: var(--border-color); display: none;"
+          title="Clear system audit &amp; execution logs (Super Admin &amp; Admin only)">
           🧹 Logs
         </button>
         <button id="sidebar-launch-agent-btn" class="btn btn-outline"
-          style="font-size: 0.72rem; padding: 4px 8px; color: #818cf8; border-color: rgba(99, 102, 241, 0.4);">
+          style="font-size: 0.75rem; padding: 4px 8px; color: var(--text-primary); border-color: var(--border-color);">
           + New Run
         </button>
       </div>
     </div>
 
-    <!-- 6 Roles Badge Summary -->
     <div
-      style="background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
-      <div style="font-size: 0.72rem; font-weight: 700; color: #818cf8; margin-bottom: 4px;">Agent Collaborative Team
+      style="background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
+      <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">Agent
+        Collaborative Team
       </div>
-      <div style="font-size: 0.65rem; color: var(--text-muted); line-height: 1.4;">
+      <div style="font-size: 0.75rem; color: var(--text-secondary); line-height: 1.4;">
         A collaborative AI team that works together to achieve goals.
       </div>
     </div>
 
     <div id="agents-workflow-list" class="docs-list">
       <div style="text-align: center; padding: 24px 10px; color: var(--text-muted); font-size: 0.8rem;">
-        Click <strong>+ New Run</strong> or <strong>Multi-Agent</strong> in navbar to start.
+        Click <strong>+ New Run</strong> or <strong>Multi-Agent</strong> in profile menu to start.
       </div>
     </div>
   </div>

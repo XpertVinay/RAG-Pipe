@@ -17,11 +17,11 @@
 
     if (!currentUser) {
       if (tabHistoryBadge) tabHistoryBadge.textContent = '0';
-      if (historyCount) historyCount.textContent = '0 sessions';
+      if (historyCount) historyCount.textContent = '0 chats';
       if (historyList) {
         historyList.innerHTML = `
-          <div class="history-empty" style="text-align: center; padding: 28px 10px;">
-            <span>Sign in to access your chat history.</span>
+          <div class="history-empty">
+            <span>Sign in to access your chats.</span>
           </div>
         `;
       }
@@ -30,17 +30,17 @@
     }
 
     try {
-      const convs = await API.getConversations(RAG.state.currentRoomId);
+      const convs = await API.getConversations(RAG.state.currentRoomId, RAG.state.activeProjectId || null);
       cachedConversations = convs || [];
       if (tabHistoryBadge) tabHistoryBadge.textContent = convs ? convs.length : 0;
-      if (historyCount) historyCount.textContent = `${convs ? convs.length : 0} sessions`;
+      if (historyCount) historyCount.textContent = `${convs ? convs.length : 0} ${convs && convs.length === 1 ? 'chat' : 'chats'}`;
 
       if (!historyList) return;
 
       if (!convs || convs.length === 0) {
         historyList.innerHTML = `
           <div class="history-empty">
-            <span>No saved conversations for this room.<br>Start chatting to begin.</span>
+            <span>${RAG.state.activeProjectId ? 'No chats in this project yet.' : 'No chats yet. Start a conversation.'}</span>
           </div>
         `;
         return;
@@ -52,19 +52,17 @@
           const time = new Date(c.updated_at).toLocaleDateString([], {
             month: 'short',
             day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
           });
 
           return `
             <div class="history-card ${isActive ? 'active' : ''}" onclick="window.selectConversation('${c.id}')">
               <div class="history-card-header">
                 <span class="history-title" title="${RAG.utils.escapeHtml(c.title)}">${RAG.utils.escapeHtml(c.title)}</span>
-                <button class="history-del-btn" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.deleteConversation('${c.id}', event)" title="Delete session">🗑️</button>
+                <button class="history-del-btn" type="button" onclick="event.stopPropagation(); event.preventDefault(); window.deleteConversation('${c.id}', event)" title="Delete chat" aria-label="Delete chat">✕</button>
               </div>
               <div class="history-meta">
                 <span>${time}</span>
-                <span>${c.message_count ? `${c.message_count} messages` : ''}</span>
+                <span>${c.message_count ? `${c.message_count} msgs` : ''}</span>
               </div>
             </div>
           `;
@@ -81,6 +79,8 @@
       const conv = await API.getConversation(convId);
       RAG.state.currentConversationId = conv.id;
       localStorage.setItem('rag_active_conv_id', conv.id);
+      const convTitle = document.getElementById('conv-title');
+      if (convTitle && conv.title) convTitle.textContent = conv.title;
       if (messagesContainer) messagesContainer.innerHTML = '';
 
       if (!conv.messages || conv.messages.length === 0) {

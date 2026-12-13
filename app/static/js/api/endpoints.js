@@ -319,14 +319,18 @@
   };
 
   // Chat & Conversation Endpoints
-  API.getConversations = async function (roomId = null) {
-    const q = roomId ? `?room_id=${encodeURIComponent(roomId)}` : '';
+  API.getConversations = async function (roomId = null, projectId = null) {
+    const params = new URLSearchParams();
+    if (roomId) params.set('room_id', roomId);
+    if (projectId) params.set('project_id', projectId);
+    const q = params.toString() ? `?${params.toString()}` : '';
     return API.get(`/api/chat/conversations${q}`);
   };
 
-  API.createConversation = async function (title = 'New Chat', roomId = null) {
+  API.createConversation = async function (title = 'New Chat', roomId = null, projectId = null) {
     const q = new URLSearchParams({ title });
     if (roomId) q.append('room_id', roomId);
+    if (projectId) q.append('project_id', projectId);
     return API.post(`/api/chat/conversations?${q.toString()}`, {});
   };
 

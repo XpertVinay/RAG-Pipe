@@ -112,9 +112,9 @@
     if (!isAdminOrStaff) {
       if (tabBtnMemory?.classList.contains('active') || panelMemory?.classList.contains('active')) {
         if (window.switchSidebarTab) {
-          window.switchSidebarTab('rooms');
+          window.switchSidebarTab('history');
         } else {
-          document.getElementById('tab-btn-rooms')?.click();
+          document.getElementById('tab-btn-history')?.click();
         }
       }
     } else {
@@ -145,9 +145,9 @@
     if (!isSuperAdmin) {
       if (tabBtnAgents?.classList.contains('active') || panelAgents?.classList.contains('active')) {
         if (window.switchSidebarTab) {
-          window.switchSidebarTab('rooms');
+          window.switchSidebarTab('history');
         } else {
-          document.getElementById('tab-btn-rooms')?.click();
+          document.getElementById('tab-btn-history')?.click();
         }
       }
     }

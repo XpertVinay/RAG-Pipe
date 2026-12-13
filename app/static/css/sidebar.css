@@ -1,7 +1,7 @@
-/* Sidebar - Document Management */
+/* Sidebar - Projects, Chats & Document Management */
 .sidebar {
-  width: 360px;
-  min-width: 320px;
+  width: 272px;
+  min-width: 260px;
   flex-shrink: 0;
   box-sizing: border-box;
   background-color: var(--bg-secondary);
@@ -97,10 +97,8 @@
   align-items: center;
   gap: 10px;
   font-weight: 700;
-  font-size: 1.1rem;
-  background: var(--accent-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  font-size: 1.05rem;
+  color: var(--text-primary);
 }
 
 .logo-icon {
@@ -224,49 +222,250 @@
   display: flex;
 }
 
-/* History List Panel */
-.history-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.history-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  cursor: pointer;
+/* Projects & Chats Unified Panel */
+.sidebar-projects-section {
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  max-height: 36%;
+  flex-shrink: 0;
+}
+
+.sidebar-chats-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 8px;
+}
+
+.sidebar-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px;
+  gap: 6px;
+}
+
+.sidebar-section-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
   transition: all var(--transition-fast);
 }
 
-.history-card:hover {
-  border-color: var(--accent-primary);
+.sidebar-mini-btn:hover {
   background: var(--bg-hover);
-  transform: translateY(-1px);
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+}
+
+.sidebar-mini-btn.danger {
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+.sidebar-mini-btn.danger:hover {
+  color: var(--status-failed);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.sidebar-project-scope-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--accent-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--accent-primary);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.73rem;
+}
+
+.scope-pill-text {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scope-pill-clear {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+
+.scope-pill-clear:hover {
+  opacity: 1;
+}
+
+.sidebar-projects-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  max-height: 170px;
+}
+
+.sidebar-project-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.sidebar-project-row:hover {
+  background: var(--bg-hover);
+}
+
+.sidebar-project-row.active {
+  background: var(--accent-subtle);
+  border-color: var(--border-color);
+}
+
+.sidebar-project-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar-project-icon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.sidebar-project-name {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-project-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.sidebar-project-status {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: capitalize;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-tertiary);
+}
+
+.sidebar-icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  opacity: 0.75;
+  transition: all var(--transition-fast);
+}
+
+.sidebar-icon-btn:hover {
+  opacity: 1;
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.sidebar-icon-btn.danger:hover {
+  color: var(--status-failed);
+}
+
+.sidebar-muted-empty {
+  padding: 8px 6px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.new-chat-pill-btn {
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  border-radius: 8px;
+}
+
+/* History / Chats List Panel (Minimal ChatGPT-inspired rows) */
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-card {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.history-card:hover {
+  border-color: transparent;
+  background: var(--bg-hover);
 }
 
 .history-card.active {
-  border-color: var(--accent-primary);
-  background: rgba(99, 102, 241, 0.12);
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.18);
+  border-color: var(--border-color);
+  background: var(--accent-subtle);
 }
 
 .history-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .history-title {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 500;
   color: var(--text-primary);
   overflow: hidden;
@@ -278,7 +477,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   color: var(--text-muted);
 }
 
@@ -289,23 +488,28 @@
   cursor: pointer;
   padding: 2px 5px;
   border-radius: var(--radius-sm);
-  font-size: 0.78rem;
-  opacity: 0.6;
+  font-size: 0.72rem;
+  opacity: 0;
   transition: all var(--transition-fast);
 }
 
+.history-card:hover .history-del-btn,
+.history-card.active .history-del-btn {
+  opacity: 0.7;
+}
+
 .history-del-btn:hover {
-  opacity: 1;
+  opacity: 1 !important;
   color: var(--status-failed);
   background: rgba(239, 68, 68, 0.1);
 }
 
 .history-empty {
   text-align: center;
-  padding: 36px 14px;
+  padding: 28px 12px;
   color: var(--text-muted);
-  font-size: 0.82rem;
-  line-height: 1.6;
+  font-size: 0.8rem;
+  line-height: 1.5;
 }
 
 /* Upload Dropzone */

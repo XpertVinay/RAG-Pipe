@@ -230,9 +230,7 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 }
 
 [data-theme="cyber"] .welcome-screen h3 {
-  background: linear-gradient(135deg, #f0fdf4 30%, #06b6d4 70%, #10b981 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
 }
 
 [data-theme="cyber"] .welcome-pill-badge {
@@ -249,12 +247,13 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 
 [data-theme="cyber"] .send-btn {
   background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
-  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.45);
+  color: #020617;
 }
 
 [data-theme="cyber"] .message-row.user .message-bubble {
-  background: linear-gradient(135deg, #0891b2 0%, #059669 100%);
-  box-shadow: 0 4px 18px rgba(6, 182, 212, 0.3);
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(6, 182, 212, 0.3);
+  color: #f0fdf4;
 }
 
 [data-theme="cyber"] .doc-queue-banner {
@@ -298,9 +297,7 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 }
 
 [data-theme="sunset"] .welcome-screen h3 {
-  background: linear-gradient(135deg, #fff1f2 30%, #f43f5e 70%, #f59e0b 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
 }
 
 [data-theme="sunset"] .welcome-pill-badge {
@@ -317,12 +314,13 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 
 [data-theme="sunset"] .send-btn {
   background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%);
-  box-shadow: 0 4px 16px rgba(244, 63, 94, 0.45);
+  color: #fff1f2;
 }
 
 [data-theme="sunset"] .message-row.user .message-bubble {
-  background: linear-gradient(135deg, #e11d48 0%, #d97706 100%);
-  box-shadow: 0 4px 18px rgba(244, 63, 94, 0.3);
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.32);
+  color: #fff1f2;
 }
 
 [data-theme="sunset"] .doc-queue-banner {
@@ -662,13 +660,13 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 
 /* Light Theme Hero & Initial Screen */
 [data-theme="light"] .welcome-screen h3 {
-  background: linear-gradient(135deg, #090d16 20%, #2563eb 70%, #4f46e5 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #090d16;
+  background: none;
+  -webkit-text-fill-color: #090d16;
 }
 
 [data-theme="light"] .welcome-screen p.welcome-lead {
-  color: #334155 !important;
+  color: #475569 !important;
 }
 
 [data-theme="light"] .welcome-pill-badge {
@@ -770,16 +768,22 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 /* Light Theme Chat Messages */
 [data-theme="light"] .message-assistant,
 [data-theme="light"] .message-row.assistant .message-bubble {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.1);
+  background: transparent;
+  border-color: transparent;
   color: #090d16;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  box-shadow: none;
 }
 
 [data-theme="light"] .message-row.user .message-bubble {
-  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  background: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.08);
+  color: #090d16;
+  box-shadow: none;
+}
+
+[data-theme="light"] .send-btn {
+  background: #0f172a;
   color: #ffffff;
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.25);
 }
 
 [data-theme="light"] .message-bubble code:not(pre code) {
@@ -874,8 +878,8 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 
 /* Light Theme Input & Queue Banner */
 [data-theme="light"] .chat-input-area {
-  background: rgba(255, 255, 255, 0.95);
-  border-top-color: rgba(15, 23, 42, 0.1);
+  background: var(--bg-primary, #f8fafc);
+  border-top-color: transparent;
 }
 
 [data-theme="light"] .input-box-container {
@@ -1020,9 +1024,7 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 }
 
 [data-theme="light"] .pricing-hero h1 {
-  background: linear-gradient(135deg, #090d16 40%, #2563eb 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #090d16;
 }
 
 [data-theme="light"] .pricing-hero p {
@@ -1084,9 +1086,7 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
 }
 
 [data-theme="light"] .legal-hero h1 {
-  background: linear-gradient(135deg, #090d16 0%, #1e293b 50%, #334155 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #090d16;
 }
 
 [data-theme="light"] .legal-hero p {

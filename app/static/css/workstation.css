@@ -20,8 +20,8 @@
 /* Pane 1: Left Sidebar Pane */
 .workstation-left,
 .workstation-container > .sidebar {
-  width: 280px;
-  min-width: 280px;
+  width: 272px;
+  min-width: 260px;
   max-width: 280px;
   height: 100%;
   flex-shrink: 0;
@@ -107,7 +107,7 @@
 }
 
 @media screen and (min-width: 1200px) {
-  /* On wide desktop >= 1200px, ensure 3-pane layout is active */
+  /* On wide desktop >= 1200px, ensure 3-pane layout is active when evidence panel is open */
   .workstation-container {
     display: flex;
   }
@@ -124,4 +124,9 @@
   .drawer-backdrop {
     display: none !important;
   }
+}
+
+#evidence-panel.workstation-right-collapsed,
+.workstation-right-collapsed {
+  display: none !important;
 }

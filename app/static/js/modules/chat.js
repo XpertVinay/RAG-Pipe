@@ -24,171 +24,35 @@
   }
 
   function renderInitialViewHtml(options = {}) {
-    const { title, subtitle, authButtonsHtml, attachedDocsHtml } = options;
+    const { title, subtitle, authButtonsHtml, attachedDocsHtml, showQuickPrompts = true } = options;
     return `
-      <div class="welcome-screen">
-        <!-- Hero / Application Objective -->
+      <div class="welcome-screen welcome-minimal">
         <div class="welcome-screen-hero">
-          <div class="welcome-pill-badge">
-            <span>✨</span>
-            <span>Enterprise RAG &amp; Grounded Multi-Tenant Intelligence</span>
-          </div>
-          <h3 id="welcome-title">${title || 'RAG Agent — Verifiable Document Intelligence'}</h3>
-          <p class="welcome-lead">
-            ${subtitle || 'Ingest, index, and query complex enterprise files (PDF, DOCX, CSV, TXT, Markdown, and Code) with zero hallucinations. Powered by stateful LangGraph agent orchestration, hybrid vector retrieval, and verifiable citations pinned to source database chunks.'}
-          </p>
+          <h3 id="welcome-title">${title || 'What can I help with?'}</h3>
+          <p class="welcome-lead">${subtitle || 'Ask grounded questions across your documents or manage client projects.'}</p>
           ${authButtonsHtml || ''}
-
-          <!-- Objective Feature Matrix -->
-          <div class="objective-matrix">
-            <div class="objective-item">
-              <span class="objective-icon">🎯</span>
-              <h4>Zero Hallucinations</h4>
-              <p>Strictly grounded in validated document chunks with verifiable citation badges.</p>
-            </div>
-            <div class="objective-item">
-              <span class="objective-icon">⚡</span>
-              <h4>LangGraph Agent</h4>
-              <p>Stateful multi-turn reasoning, dynamic query decomposition, and autonomous tools.</p>
-            </div>
-            <div class="objective-item">
-              <span class="objective-icon">🏢</span>
-              <h4>Isolated Workspaces</h4>
-              <p>Role-based access control (RBAC), room multi-tenancy, and persistent context.</p>
-            </div>
-            <div class="objective-item">
-              <span class="objective-icon">🔒</span>
-              <h4>Enterprise Privacy</h4>
-              <p>AES-256 encrypted vector embeddings at rest and TLS 1.3 streaming security.</p>
-            </div>
-          </div>
         </div>
 
-        <!-- Attached & Recent Documents Showcase for Active Grounded Chat -->
         ${attachedDocsHtml || ''}
 
-        <!-- Curated Industry Intelligence & Top News Header -->
-        <div class="intel-news-header">
-          <div class="intel-news-header-left">
-            <span>📰</span>
-            <h4>Industry Briefing: AI Breakthroughs, PropTech Markets &amp; Security Defense</h4>
-          </div>
-          <div class="intel-live-indicator">
-            <span>Live Briefing Feed</span>
-          </div>
-        </div>
-
-        <!-- 3-Column News & Intelligence Grid -->
-        <div class="intel-cards-grid">
-          <!-- Card 1: AI (Artificial Intelligence) -->
-          <div class="intel-card card-ai">
-            <span class="intel-card-badge badge-ai">🤖 AI &amp; Autonomous Agents</span>
-            <h5 class="intel-card-title">Autonomous Agentic RAG &amp; Reasoning Models</h5>
-            <p class="intel-card-headline">
-              Enterprise workflows are transitioning from static vector similarity searches to multi-agent LangGraph architectures that autonomously verify citations and self-correct.
-            </p>
-            <div class="intel-news-item">
-              <strong>Multimodal Ingestion:</strong> Frontier reasoning models extract tables, balance sheets, and schematics directly from scanned documents with high layout fidelity.
-            </div>
-            <div class="intel-news-item">
-              <strong>Hallucination Defense:</strong> Recursive citation cross-referencing reduces factual drift to under 2% across enterprise benchmarks.
-            </div>
-            <div class="intel-card-action">
-              <button class="intel-prompt-btn" type="button" onclick="window.usePrompt('Explain how autonomous agentic RAG and LangGraph workflows eliminate hallucinations compared to standard vector search.')">
-                <span>Ask: "How does agentic RAG eliminate hallucinations?"</span>
-                <span class="arrow">➤</span>
+        ${showQuickPrompts ? `
+          <div class="quick-prompts">
+            <div class="quick-prompts-tray">
+              <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('Summarize the key concepts and points from the uploaded documents.')">
+                <span>✨</span>
+                <span>Summarize documents</span>
+              </button>
+              <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('What are the main topics and key references covered in these files?')">
+                <span>🔍</span>
+                <span>Extract key references</span>
+              </button>
+              <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('I want to build a custom application project and schedule a consultation call.')">
+                <span>🚀</span>
+                <span>Start client project</span>
               </button>
             </div>
           </div>
-
-          <!-- Card 2: Real Estate & PropTech -->
-          <div class="intel-card card-realestate">
-            <span class="intel-card-badge badge-realestate">🏙️ Real Estate &amp; PropTech</span>
-            <h5 class="intel-card-title">Predictive Underwriting &amp; Automated Lease Audits</h5>
-            <p class="intel-card-headline">
-              Commercial real estate firms are accelerating deal velocity by using AI agents to parse 200+ page lease agreements, rent rolls, and zoning covenants in seconds.
-            </p>
-            <div class="intel-news-item">
-              <strong>Automated Valuation:</strong> Spatial telemetry and predictive underwriting models streamline title review and cap-rate sensitivity stress testing.
-            </div>
-            <div class="intel-news-item">
-              <strong>ESG &amp; Carbon Audits:</strong> Institutional landlords deploy IoT telemetry agents to satisfy mandatory corporate climate disclosures and building energy ratings.
-            </div>
-            <div class="intel-card-action">
-              <button class="intel-prompt-btn" type="button" onclick="window.usePrompt('What are the key legal, financial, and environmental risks to audit in commercial real estate lease agreements?')">
-                <span>Ask: "Audit commercial real estate lease risks"</span>
-                <span class="arrow">➤</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Card 3: Security & How to Become Safe and Secure -->
-          <div class="intel-card card-security">
-            <span class="intel-card-badge badge-security">🛡️ Security &amp; Defense</span>
-            <h5 class="intel-card-title">Securing Vector Stores &amp; Prompt Injections</h5>
-            <p class="intel-card-headline">
-              OWASP Top 10 for LLMs identifies indirect prompt injection, vector data poisoning, and unauthorized retrieval leakage as paramount threats to enterprise generative AI.
-            </p>
-
-            <!-- How to Become Safe and Secure Actionable Guide -->
-            <div class="security-guide-box">
-              <div class="security-guide-title">
-                <span>🔒</span>
-                <span>How to Become Safe &amp; Secure</span>
-              </div>
-              <ul class="security-steps-list">
-                <li>
-                  <span class="security-step-bullet">1.</span>
-                  <span><strong>Passkeys &amp; MFA:</strong> Mandate hardware FIDO2 or authenticator apps; eliminate SMS OTPs to block credential phishing.</span>
-                </li>
-                <li>
-                  <span class="security-step-bullet">2.</span>
-                  <span><strong>Zero-Trust &amp; RBAC:</strong> Segment workspace rooms so sensitive documents are never indexed into general pools.</span>
-                </li>
-                <li>
-                  <span class="security-step-bullet">3.</span>
-                  <span><strong>Encryption at Rest &amp; Transit:</strong> Enforce AES-256 for vector embeddings and TLS 1.3 for all streaming SSE channels.</span>
-                </li>
-                <li>
-                  <span class="security-step-bullet">4.</span>
-                  <span><strong>Prompt Injection Guardrails:</strong> Sanitize all retrieval inputs and scrub PII or secrets before LLM synthesis.</span>
-                </li>
-                <li>
-                  <span class="security-step-bullet">5.</span>
-                  <span><strong>Immutable Backups &amp; Audit Logs:</strong> Maintain tamper-proof revision trails and rotate API keys regularly.</span>
-                </li>
-              </ul>
-            </div>
-
-            <div class="intel-card-action">
-              <button class="intel-prompt-btn" type="button" onclick="window.usePrompt('Provide an actionable enterprise security checklist to safeguard our RAG pipelines against prompt injections and data leaks.')">
-                <span>Ask: "Security checklist for safe RAG pipelines"</span>
-                <span class="arrow">➤</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Action Prompts Tray -->
-        <div class="quick-prompts">
-          <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 4px;">
-            ⚡ Quick Starters — Click any prompt to query active room documents:
-          </div>
-          <div class="quick-prompts-tray">
-            <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('Summarize the key concepts and points from the uploaded documents in this room.')">
-              <span>✨</span>
-              <span>"Summarize key concepts from active documents"</span>
-            </button>
-            <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('What are the main topics and important references covered in these files?')">
-              <span>🔍</span>
-              <span>"Identify main topics and key database references"</span>
-            </button>
-            <button class="quick-prompt-btn" type="button" onclick="window.usePrompt('What security controls and compliance practices are required to protect our enterprise data?')">
-              <span>🛡️</span>
-              <span>"Audit data security &amp; zero-trust guidelines"</span>
-            </button>
-          </div>
-        </div>
+        ` : ''}
       </div>
     `;
   }
@@ -196,107 +60,54 @@
   function renderAttachedDocumentsHtml(docs) {
     if (!docs || docs.length === 0) {
       return `
-        <div class="welcome-docs-section" style="margin: 18px 0; background: var(--bg-tertiary); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 14px 18px; text-align: center;">
-          <div style="font-size: 1.4rem; margin-bottom: 4px;">📎</div>
-          <div style="font-weight: 600; font-size: 0.82rem; color: var(--text-primary); margin-bottom: 4px;">No Documents Attached Yet</div>
-          <div style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 10px;">
-            Upload files in the sidebar or click below to attach files for grounded answers with verified citations.
-          </div>
-          <button class="btn btn-outline" style="font-size: 0.72rem; padding: 4px 12px;" onclick="document.getElementById('file-input')?.click()">
-            + Upload / Attach File
+        <div class="welcome-docs-section welcome-docs-empty">
+          <span class="welcome-docs-empty-text">No files attached yet.</span>
+          <button class="btn btn-outline welcome-upload-inline-btn" type="button" onclick="document.getElementById('file-input')?.click()">
+            + Upload files
           </button>
         </div>
       `;
     }
 
-    const pills = docs.map((doc) => {
+    const visibleDocs = docs.slice(0, 6);
+    const chips = visibleDocs.map((doc) => {
       const icon = RAG.utils.iconMap[doc.file_type] || '📄';
-      const sizeKb = Math.round((doc.file_size || 0) / 1024);
-      const sizeStr = sizeKb > 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
       const status = doc.status || 'completed';
       const isPending = status === 'queued' || status === 'processing';
-      const isFailed = status === 'failed';
-      let statusBadge = `<span class="status-badge completed" style="font-size: 0.65rem;">ready</span>`;
-      if (isPending) {
-        statusBadge = `<span class="status-badge ${status}" style="font-size: 0.65rem;"><span class="status-pulse"></span>${status}</span>`;
-      } else if (isFailed) {
-        statusBadge = `<span class="status-badge failed" style="font-size: 0.65rem;">failed</span>`;
-      }
-      const chunkLabel = isPending ? 'Processing chunks...' : `${doc.chunk_count || 0} chunks`;
+      const statusDot = isPending
+        ? '<span class="status-pulse" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--status-queued);"></span>'
+        : (status === 'failed' ? '<span style="color:var(--status-failed);">!</span>' : '');
 
       return `
-        <div class="welcome-doc-pill" id="welcome-doc-${doc.id}" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 6px;">
-          <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
-            <span style="font-size: 1.1rem;">${icon}</span>
-            <div style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-              <div style="font-weight: 500; font-size: 0.8rem; color: var(--text-primary); text-overflow: ellipsis; overflow: hidden;" title="${RAG.utils.escapeHtml(doc.filename)}">
-                ${RAG.utils.escapeHtml(doc.filename)}
-              </div>
-              <div style="font-size: 0.7rem; color: var(--text-secondary);">
-                ${sizeStr} • ${chunkLabel}
-              </div>
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            ${statusBadge}
-            <button class="btn btn-outline" type="button" style="font-size: 0.68rem; padding: 2px 8px;" onclick="window.usePrompt('Summarize key points, facts, and actionable findings from ${RAG.utils.escapeHtml(doc.filename)}')">
-              Ask
-            </button>
-          </div>
-        </div>
+        <button type="button" class="welcome-doc-chip" id="welcome-doc-${doc.id}"
+          onclick="window.usePrompt('Summarize key points and findings from ${RAG.utils.escapeHtml(doc.filename).replace(/'/g, "\\'")}')"
+          title="${RAG.utils.escapeHtml(doc.filename)} (${doc.chunk_count || 0} chunks · ${status})">
+          <span>${icon}</span>
+          ${statusDot}
+          <span class="welcome-doc-chip-name">${RAG.utils.escapeHtml(doc.filename)}</span>
+        </button>
       `;
     }).join('');
 
+    const extraCount = docs.length > 6 ? `<span class="welcome-docs-more">+${docs.length - 6} more</span>` : '';
+
     return `
-      <div class="welcome-docs-section" style="margin: 16px 0; background: var(--bg-tertiary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 14px;">
-        <div class="welcome-docs-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span>📎</span>
-            <span style="font-weight: 600; font-size: 0.8rem; color: var(--text-primary);">Attached &amp; Recent Documents (${docs.length})</span>
-          </div>
-          <button class="btn btn-outline" type="button" style="font-size: 0.7rem; padding: 2px 8px;" onclick="document.getElementById('file-input')?.click()">
-            + Add Files
+      <div class="welcome-docs-section welcome-docs-compact">
+        <div class="welcome-docs-chips-row">
+          ${chips}
+          ${extraCount}
+          <button class="welcome-doc-chip add-file-chip" type="button" onclick="document.getElementById('file-input')?.click()" title="Upload more files">
+            + Add file
           </button>
-        </div>
-        <div class="welcome-docs-list" style="max-height: 190px; overflow-y: auto;">
-          ${pills}
         </div>
       </div>
     `;
   }
 
   function updateRoomFilesAndRecentDocs() {
-    const bannerRoomFiles = document.getElementById('banner-room-files');
     const roomDocs = RAG.state.currentRoom?.documents || [];
     const activeDocs = RAG.state.activeDocuments || [];
     const docsToShow = roomDocs.length > 0 ? roomDocs : activeDocs;
-
-    if (bannerRoomFiles) {
-      if (docsToShow.length === 0) {
-        bannerRoomFiles.innerHTML = `<span class="room-files-empty-pill"><span>📎</span><span>No files attached</span></span>`;
-      } else {
-        bannerRoomFiles.innerHTML = docsToShow
-          .map((d) => {
-            const isPending = d.status === 'queued' || d.status === 'processing';
-            const icon = RAG.utils.iconMap[d.file_type] || '📄';
-            const pulse = isPending
-              ? '<span class="status-pulse" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:4px;"></span>'
-              : '';
-            const detachAction = RAG.state.currentRoom?.id
-              ? `<span style="opacity: 0.6; cursor: pointer; margin-left: 4px;" onclick="window.detachDocFromRoom('${RAG.state.currentRoom.id}', '${d.id}', event)" title="Detach file from room">×</span>`
-              : '';
-            return `
-              <span class="room-file-pill" title="${RAG.utils.escapeHtml(d.filename)} (${d.chunk_count || 0} chunks, ${d.status || 'ready'})">
-                <span>${icon}</span>
-                ${pulse}
-                <span>${RAG.utils.escapeHtml(d.filename)}</span>
-                ${detachAction}
-              </span>
-            `;
-          })
-          .join('');
-      }
-    }
 
     // Refresh welcome screen attached documents if welcome screen is active
     const welcomeDocsContainer = document.querySelector('.welcome-docs-section');
@@ -312,19 +123,20 @@
 
     if (!currentUser) {
       const authButtonsHtml = `
-        <div style="margin-top: 12px; margin-bottom: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+        <div class="welcome-auth-actions">
           <button class="btn btn-primary" onclick="window.showAuthModal ? window.showAuthModal('signin') : (window.switchAuthTab?.('signin'), document.getElementById('auth-modal')?.classList.add('active'))">
             Sign In / Register
           </button>
           <button class="btn btn-outline" id="welcome-demo-login-btn" onclick="document.getElementById('demo-login-btn')?.click()">
-            ⚡ Demo Account
+            Try Demo
           </button>
         </div>
       `;
       messagesContainer.innerHTML = renderInitialViewHtml({
-        title: 'RAG Agent — Verifiable Document Intelligence',
-        subtitle: 'Sign in or register to create workspaces, upload multi-format documents, and ask grounded questions with verifiable citations.',
+        title: 'RAG Agent',
+        subtitle: 'Sign in or try the demo account to query uploaded files with verifiable source citations.',
         authButtonsHtml,
+        showQuickPrompts: false,
       });
       return;
     }
@@ -333,14 +145,15 @@
     const activeDocs = RAG.state.activeDocuments || [];
     const docsToShow = roomDocs.length > 0 ? roomDocs : activeDocs;
     const fileCount = docsToShow.length;
-    const roomTitle = RAG.state.currentRoom?.name || 'Workspace';
+    const projectLabel = RAG.state.activeProjectName ? ` · ${RAG.utils.escapeHtml(RAG.state.activeProjectName)}` : '';
 
     messagesContainer.innerHTML = renderInitialViewHtml({
-      title: `${RAG.utils.escapeHtml(roomTitle)} — Grounded AI Assistant`,
+      title: 'What can I help with?',
       subtitle: fileCount > 0
-        ? `Ready to answer questions grounded in <strong>${fileCount} indexed file(s)</strong>. Real-time chunking and citations active.`
-        : `Upload or attach documents to this workspace to begin grounded Q&amp;A with verifiable citations.`,
+        ? `${fileCount} indexed file${fileCount === 1 ? '' : 's'} ready${projectLabel} · Grounded answers with source citations`
+        : `Upload documents or start a conversation${projectLabel}`,
       attachedDocsHtml: renderAttachedDocumentsHtml(docsToShow),
+      showQuickPrompts: true,
     });
 
     updateRoomFilesAndRecentDocs();
@@ -361,14 +174,16 @@
 
     const messagesContainer = document.getElementById('messages-container');
     try {
-      const title = RAG.state.currentRoom ? `${RAG.state.currentRoom.name} Chat` : 'New Chat';
-      const conv = await API.createConversation(title, RAG.state.currentRoomId);
+      const title = RAG.state.activeProjectName ? `${RAG.state.activeProjectName} Chat` : 'New Chat';
+      const conv = await API.createConversation(title, RAG.state.currentRoomId, RAG.state.activeProjectId || null);
       RAG.state.currentConversationId = conv.id;
       localStorage.setItem('rag_active_conv_id', conv.id);
+      const convTitle = document.getElementById('conv-title');
+      if (convTitle) convTitle.textContent = title;
       if (messagesContainer) messagesContainer.innerHTML = '';
       showWelcomeScreen();
       updateRoomFilesAndRecentDocs();
-      RAG.utils.showToast('Started new conversation thread', 'info');
+      RAG.utils.showToast('Started new chat', 'info');
       if (RAG.history?.loadConversations) RAG.history.loadConversations();
     } catch (e) {
       console.error('Failed to create conversation:', e);
@@ -470,6 +285,7 @@
       message: text,
       conversationId: RAG.state.currentConversationId,
       roomId: RAG.state.currentRoomId,
+      projectId: RAG.state.activeProjectId || null,
       documentIds: roomDocIds,
       provider: RAG.state.activeSettings?.default_chat_provider,
       model: RAG.state.activeSettings?.default_chat_model,
@@ -680,8 +496,23 @@
     const chatForm = document.getElementById('chat-form');
     const chatInput = document.getElementById('chat-input');
     const newChatBtn = document.getElementById('new-chat-btn');
+    const composerAttachBtn = document.getElementById('composer-attach-btn');
+    const fileInput = document.getElementById('file-input');
 
     newChatBtn?.addEventListener('click', startNewChat);
+
+    composerAttachBtn?.addEventListener('click', () => {
+      const currentUser = API.getCurrentUser();
+      if (!currentUser) {
+        if (RAG.auth?.showAuthModal) {
+          RAG.auth.showAuthModal('signin', 'Sign in to upload files.');
+        } else {
+          document.getElementById('auth-modal')?.classList.add('active');
+        }
+        return;
+      }
+      fileInput?.click();
+    });
 
     chatForm?.addEventListener('submit', (e) => {
       e.preventDefault();
