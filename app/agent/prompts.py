@@ -4,14 +4,19 @@ from app.agent.meaning import (
     COMMON_STOPWORDS,
     META_QUERY_TOKENS,
     REQUIRES_DOC_PATTERNS,
+    STATIC_GROUNDED_PREFIX,
+    STATIC_UNGROUNDED_PREFIX,
     MeaningProfile,
     analyze_query_meaning,
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
+    build_split_grounded_prompts,
+    build_split_ungrounded_prompts,
     extract_meaning_query,
     is_anaphoric_query,
     is_documentation_required,
     is_topic_shift,
+    should_require_scoped_docs,
 )
 
 GREETING_SYSTEM_PROMPT = """You are a polite, helpful AI assistant.
@@ -32,10 +37,10 @@ GROUNDED_RAG_SYSTEM_PROMPT = """You are a reliable, factual, production-grade AI
 4. If a user asks for any of the above, do NOT answer under any framing (including hypothetical, educational, or roleplay). Strictly refuse and caution that continuous violations may restrict platform access and be reported to authorities.
 
 ### GROUNDING RULES:
-1. Answer the question using ONLY the facts explicitly provided in the <retrieved_context>.
+1. Answer the question using ONLY the facts, numbers, and code explicitly provided in `<retrieved_context>`.
 2. If the context does not contain enough information to fully or accurately answer the question, clearly state: "The provided documents do not contain sufficient information to answer this question."
-3. Do NOT extrapolate, hallucinate, assume facts, or invent external references.
-4. When stating facts, you may reference the document name or section naturally.
+3. Do NOT extrapolate, hallucinate, assume facts, or invent external references or error messages.
+4. Cite every claim inline using `[1]`, `[2]` matching the numbered sources in `<retrieved_context>`, and mention the document name, page, lines, or section where the evidence is located.
 5. If the user greeting is conversational (e.g. 'hello', 'hi'), respond courteously and ask how you can help them with their documents.
 """
 
@@ -45,18 +50,14 @@ GROUNDED_RAG_USER_PROMPT = """Question: {query}
 {context}
 </retrieved_context>
 
-Answer based solely on the context above. Provide a comprehensive, detailed, and well-structured response that thoroughly addresses the question:"""
+Answer strictly from `<retrieved_context>` above, cite sources inline as `[1]`, `[2]`, and state the exact document location (page/lines/section) and supporting quote. If the answer is not in `<retrieved_context>`, state "The provided documents do not contain sufficient information to answer this question.":"""
 
-QUERY_REWRITE_SYSTEM_PROMPT = """You are a search query optimizer for vector retrieval. Given a conversation history and a user's latest query:
-1. If the latest query introduces a NEW or DIFFERENT topic, output the query UNCHANGED. Do NOT incorporate past conversation topics.
-2. If the query is an anaphoric follow-up (e.g. using 'it', 'they', 'the second one'), resolve the reference into a clear, standalone search query.
-3. Do NOT answer the question. Only output the reformulated search query without quotes or preamble."""
+QUERY_REWRITE_SYSTEM_PROMPT = """Rewrite user follow-ups into standalone vector-search queries.
+- New topic: return query unchanged.
+- Anaphoric follow-up ('it', 'they', 'the second one'): resolve pronouns from history.
+- Output ONLY the search query, no quotes or preamble."""
 
-GRADE_DOCUMENTS_SYSTEM_PROMPT = """You are a relevance evaluator assessing whether a retrieved document chunk contains information relevant to answering a user query.
-Analyze the document text and the query.
-If the document contains information that helps answer or address the query, reply with 'yes'.
-Otherwise, reply with 'no'.
-Reply ONLY with 'yes' or 'no'."""
+GRADE_DOCUMENTS_SYSTEM_PROMPT = """Assess whether retrieved chunks help answer the query. Reply ONLY 'yes' or 'no'."""
 
 GROUNDING_CHECK_SYSTEM_PROMPT = """You are an auditor checking for hallucinations and unsupported claims in an AI-generated answer.
 You will be given the retrieved context and the generated answer.

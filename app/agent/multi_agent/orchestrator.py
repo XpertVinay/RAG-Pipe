@@ -23,6 +23,7 @@ from app.agent.multi_agent.agents.validator import ValidatorAgent
 from app.agent.multi_agent.memory_bridge import MultiAgentMemoryBridge
 from app.agent.multi_agent.protocol import AgentEvent, GeneratedSubTask, WorkflowInitRequest
 from app.core.logging import logger
+from app.core.prompt_optimizer import prune_context_to_budget
 from app import database
 from app.memory.context_window import ContextWindowManager
 from app.models.multi_agent import (
@@ -103,14 +104,34 @@ class MultiAgentOrchestrator:
             session.add(wf_record)
             await session.commit()
 
-        # Extract Domain Knowledge Base (Admin/Staff if user uploaded no files, or User Provided)
-        async with database.AsyncSessionLocal() as session:
-            domain_res = await domain_knowledge_service.extract_domain_knowledge(
-                db=session,
-                document_ids=request.document_ids,
-                room_id=request.room_id,
+        # Parallelize domain knowledge extraction and workflow memory retrieval
+        async def _load_domain():
+            async with database.AsyncSessionLocal() as session:
+                return await domain_knowledge_service.extract_domain_knowledge(
+                    db=session,
+                    document_ids=request.document_ids,
+                    room_id=request.room_id,
+                    user_id=user_id,
+                )
+
+        async def _load_mem():
+            return await MultiAgentMemoryBridge.retrieve_workflow_context(
+                goal=request.goal,
                 user_id=user_id,
+                room_id=request.room_id,
             )
+
+        domain_res, (memory_ctx, consulted_mems) = await asyncio.gather(_load_domain(), _load_mem())
+        compact_domain_ctx = domain_res.domain_context_str
+        if compact_domain_ctx:
+            compact_domain_ctx, dom_stats = prune_context_to_budget(
+                [compact_domain_ctx], request.goal, max_tokens=1000
+            )
+            if dom_stats["tokens_saved"] > 0:
+                logger.info(
+                    f"Inference telemetry [multi-agent domain ctx]: pruned {dom_stats['original_tokens']}->"
+                    f"{dom_stats['compressed_tokens']} tokens (saved={dom_stats['tokens_saved']})"
+                )
 
         if not request.document_ids:
             yield AgentEvent(
@@ -151,15 +172,9 @@ class MultiAgentOrchestrator:
             progress=15,
         ).to_sse()
 
-        memory_ctx, consulted_mems = await MultiAgentMemoryBridge.retrieve_workflow_context(
-            goal=request.goal,
-            user_id=user_id,
-            room_id=request.room_id,
-        )
-
         strategy = await self.decision_maker.advise_and_plan(
             goal=request.goal,
-            domain_knowledge=domain_res.domain_context_str,
+            domain_knowledge=compact_domain_ctx,
             memory_context=memory_ctx,
             user_provided_docs=bool(request.document_ids),
         )
@@ -217,7 +232,7 @@ class MultiAgentOrchestrator:
             researcher=self.researcher,
             goal=request.goal,
             strategy=strategy,
-            domain_context=domain_res.domain_context_str,
+            domain_context=compact_domain_ctx,
             document_ids=effective_doc_ids,
             memory_context=memory_ctx,
             anonymous=request.anonymous,

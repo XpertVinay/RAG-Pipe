@@ -1,20 +1,18 @@
 """Agent 1: Research & Requirement Gatherer (Internal RAG, Domain Knowledge, LTM/STM, & MCP Tools)."""
 
+import asyncio
 from typing import Any, Dict, List, Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.logging import logger
+from app.core.prompt_optimizer import prune_context_to_budget
 from app.mcp.registry import mcp_registry
 from app.models.multi_agent import AgentRole
 from app.providers.factory import ModelFactory
 
 
 RESEARCHER_SYSTEM_PROMPT = """You are Agent 1: Research & Requirement Gatherer.
-Your role:
-1. Synthesize factual research from domain knowledge bases, internal workspace documents, long-term memories, and anonymous web tools.
-2. Produce a clear, unambiguous Requirements Specification with functional requirements, technical constraints, and testable acceptance criteria.
-3. Zero tolerance for ungrounded hallucination. If certain details are unknown, state explicit assumptions.
-"""
+Compile a concise, grounded Requirements Specification (functional requirements, architecture constraints, acceptance criteria) from domain knowledge, RAG results, memory, and web research. State assumptions explicitly without fabricating facts."""
 
 
 class ResearcherAgent:
@@ -43,46 +41,48 @@ class ResearcherAgent:
         if domain_context:
             gathered_evidence.append(f"Domain Knowledge Base:\n{domain_context}")
 
-        # 2. Internal RAG retrieval if available or document_ids specified
-        try:
-            rag_res = await mcp_registry.execute_tool(
+        # 2 & 3. Run internal RAG retrieval and external MCP web research concurrently
+        async def _run_rag_tool():
+            return await mcp_registry.execute_tool(
                 tool_name="rag_retriever",
                 arguments={"query": goal, "top_k": 4, "document_ids": document_ids},
                 anonymous=anonymous,
             )
-            if not rag_res.isError and rag_res.get_text():
-                gathered_evidence.append(f"Vector Knowledge Index:\n{rag_res.get_text()}")
-        except Exception as e:
-            logger.debug(f"Researcher internal RAG query note: {e}")
 
-        # 3. External MCP web research (anonymously)
-        try:
-            web_res = await mcp_registry.execute_tool(
+        async def _run_web_tool():
+            return await mcp_registry.execute_tool(
                 tool_name="web_research",
                 arguments={"query": goal},
                 anonymous=anonymous,
             )
-            if not web_res.isError and web_res.get_text():
-                gathered_evidence.append(f"External Research Findings:\n{web_res.get_text()}")
-        except Exception as e:
-            logger.debug(f"Researcher web research note: {e}")
+
+        rag_res, web_res = await asyncio.gather(_run_rag_tool(), _run_web_tool(), return_exceptions=True)
+
+        if not isinstance(rag_res, Exception) and not rag_res.isError and rag_res.get_text():
+            gathered_evidence.append(f"Vector Knowledge Index:\n{rag_res.get_text()}")
+        elif isinstance(rag_res, Exception):
+            logger.debug(f"Researcher internal RAG query note: {rag_res}")
+
+        if not isinstance(web_res, Exception) and not web_res.isError and web_res.get_text():
+            gathered_evidence.append(f"External Research Findings:\n{web_res.get_text()}")
+        elif isinstance(web_res, Exception):
+            logger.debug(f"Researcher web research note: {web_res}")
 
         # 4. Long-Term and Short-Term Memory Context
         if memory_context:
             gathered_evidence.append(f"Historical Memory Context:\n{memory_context}")
 
-        evidence_block = "\n\n".join(gathered_evidence) if gathered_evidence else "Standard software development baseline."
+        if gathered_evidence:
+            evidence_block, _ = prune_context_to_budget(gathered_evidence, goal, max_tokens=900)
+        else:
+            evidence_block = "Standard software development baseline."
 
         prompt_text = (
             f"Goal: {goal}\n"
-            f"Strategy Directive: {strategy.get('strategy', 'Standard execution')}\n"
-            f"Domain Directives: {strategy.get('domain_directives', 'Follow architecture standards')}\n\n"
-            f"Gathered Evidence:\n{evidence_block[:3000]}\n\n"
-            f"Formulate a structured Requirements Specification:\n"
-            f"1. Core Functional Requirements\n"
-            f"2. Technical Architecture & Constraints\n"
-            f"3. Security Mandates (PII anonymization, input validation)\n"
-            f"4. Verifiable Acceptance Criteria (bullet points)"
+            f"Strategy: {strategy.get('strategy', 'Standard execution')}\n"
+            f"Directives: {strategy.get('domain_directives', 'Follow architecture standards')}\n\n"
+            f"Evidence:\n{evidence_block}\n\n"
+            f"Produce a structured Requirements Specification (1. Functional Requirements, 2. Architecture & Constraints, 3. Security Mandates, 4. Acceptance Criteria):"
         )
 
         try:
@@ -91,6 +91,7 @@ class ResearcherAgent:
                 model_name=self.model,
                 temperature=0.2,
                 streaming=False,
+                max_tokens=768,
             )
             resp = await chat_model.ainvoke([
                 SystemMessage(content=RESEARCHER_SYSTEM_PROMPT),

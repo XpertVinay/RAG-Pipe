@@ -29,13 +29,18 @@ class AnthropicChatProvider(BaseChatProvider):
             raise ProviderUnavailableError("Anthropic API key is missing. Set ANTHROPIC_API_KEY in .env.")
 
         model = model_name or "claude-3-5-sonnet-20241022"
+        extra_kwargs = dict(kwargs)
+        if getattr(settings, "ANTHROPIC_PROMPT_CACHING_ENABLED", True):
+            headers = dict(extra_kwargs.pop("default_headers", {}) or {})
+            headers.setdefault("anthropic-beta", "prompt-caching-2024-07-31")
+            extra_kwargs["default_headers"] = headers
         try:
             return ChatAnthropic(
                 api_key=self.api_key,
                 model=model,
                 temperature=temperature,
                 streaming=streaming,
-                **kwargs,
+                **extra_kwargs,
             )
         except Exception as e:
             logger.error(f"Failed to initialize ChatAnthropic with model '{model}': {e}")

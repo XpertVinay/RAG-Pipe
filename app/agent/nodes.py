@@ -2,10 +2,19 @@
 
 import asyncio
 import re
+import time
 from typing import Any, Dict, List, Optional
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.documents import Document as LCDocument
 
+from app.agent.grounding import (
+    build_evidence_appendix,
+    enrich_citations_with_evidence,
+    extract_best_quote_from_chunk,
+    format_grounded_context_chunks,
+    verify_answer_grounding,
+)
+from app.agent.meaning import resolve_meaning_profile
 from app.agent.prompts import (
     COMMON_STOPWORDS,
     GREETING_SYSTEM_PROMPT,
@@ -22,13 +31,23 @@ from app.agent.prompts import (
     analyze_query_meaning,
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
+    build_split_grounded_prompts,
+    build_split_ungrounded_prompts,
     is_anaphoric_query,
     is_documentation_required,
     is_topic_shift,
+    should_require_scoped_docs,
 )
 from app.agent.sandbox import execute_code_safely, extract_python_code
 from app.agent.state import AgentState
+from app.config import get_settings
 from app.core.logging import logger
+from app.core.prompt_optimizer import (
+    deduplicate_chunk_overlaps,
+    format_system_messages_for_cache,
+    prune_context_to_budget,
+    trim_chat_history_to_budget,
+)
 from app.core.security import sanitize_retrieved_text
 from app.ingestion.vector_store import vector_store
 from app.memory.manager import memory_manager
@@ -97,30 +116,16 @@ def format_chat_history_messages(
     chat_history: Optional[List[Dict[str, str]]],
     current_query: str,
     max_turns: int = 8,
+    max_tokens: Optional[int] = None,
 ) -> List[Any]:
-    """Format prior dialogue turns into alternating HumanMessage and AIMessage objects, avoiding duplication."""
-    if not chat_history:
-        return []
-    history_items = list(chat_history)
-    # If the history contains the current query at the very end, trim it off so it's not duplicated
-    if (
-        history_items
-        and history_items[-1].get("role") == "user"
-        and history_items[-1].get("content", "").strip() == current_query.strip()
-    ):
-        history_items = history_items[:-1]
-
-    msgs: List[Any] = []
-    for h in history_items[-max_turns:]:
-        role = h.get("role")
-        content = h.get("content", "")
-        if not content:
-            continue
-        if role == "user":
-            msgs.append(HumanMessage(content=content))
-        elif role == "assistant":
-            msgs.append(AIMessage(content=content))
-    return msgs
+    """Format prior dialogue turns into token-budgeted HumanMessage and AIMessage objects."""
+    budget = max_tokens if max_tokens is not None else getattr(get_settings(), "CHAT_HISTORY_TOKEN_BUDGET", 600)
+    return trim_chat_history_to_budget(
+        chat_history=chat_history,
+        current_query=current_query,
+        max_turns=max_turns,
+        max_tokens=budget,
+    )
 
 
 async def validate_and_classify_query(state: AgentState) -> Dict[str, Any]:
@@ -172,8 +177,12 @@ async def validate_and_classify_query(state: AgentState) -> Dict[str, Any]:
 
     needs_vis = False if (is_greeting or is_app_create) else detect_visualization_need(query)
 
-    # Perform semantic meaning and intent analysis
-    meaning_profile = analyze_query_meaning(query)
+    # Reuse pre-computed meaning profile when available to avoid duplicate regex analysis
+    existing_profile = state.get("meaning_profile")
+    if isinstance(existing_profile, dict) and existing_profile.get("intent"):
+        meaning_profile = MeaningProfile.from_dict(existing_profile)
+    else:
+        meaning_profile = analyze_query_meaning(query)
 
     return {
         "original_query": query,
@@ -200,6 +209,13 @@ async def validate_and_classify_query(state: AgentState) -> Dict[str, Any]:
 
 async def load_memory_context(state: AgentState) -> Dict[str, Any]:
     """Retrieve relevant short-term and long-term memory context (Global, User-Specific, and Active Thread)."""
+    if state.get("intent") in ("greeting", "invalid", "guardrail_blocked"):
+        return {
+            "memory_context": "",
+            "consulted_memories": [],
+            "status_update": "Skipped memory lookup for non-retrieval intent.",
+        }
+
     query = state.get("query", "")
     user_id = state.get("user_id")
     room_id = state.get("room_id")
@@ -240,9 +256,27 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
 
     is_summary = (
         semantic_intent == "summarization_synthesis"
-        or is_documentation_required(query)
-        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways|in this room|uploaded document)\b"])
+        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways)\b"])
     )
+
+    # Enrich evidence/anaphoric follow-ups (e.g. "where is the evidence of this output") with prior turn keywords
+    chat_history = state.get("chat_history") or []
+    if chat_history and (
+        is_anaphoric_query(query)
+        or re.search(r"\b(evidence|proof|source|citation)\b.*\b(this|that|output|answer|above)\b", query.lower())
+    ):
+        prior_terms = []
+        for h in chat_history[-2:]:
+            for tok in re.findall(r"\w+", h.get("content", "")[:400]):
+                tl = tok.lower()
+                if len(tl) > 3 and tl not in COMMON_STOPWORDS and tl not in META_QUERY_TOKENS and tl not in prior_terms:
+                    prior_terms.append(tl)
+                    if len(prior_terms) >= 8:
+                        break
+            if len(prior_terms) >= 8:
+                break
+        if prior_terms:
+            meaning_query = f"{meaning_query} {' '.join(prior_terms)}".strip()
     # Expand retrieval volume for summarization/synthesis so the LLM receives ample context for an in-depth response
     retrieval_k = max(top_k, 8) if is_summary else top_k
     has_scoped_docs = bool(doc_filter and doc_filter != ["__none__"])
@@ -262,8 +296,8 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
             document_ids=doc_filter,
         )
 
-        # If meaning query differs from raw query and results are sparse, also search with raw query and merge
-        if len(results) < retrieval_k and meaning_query.strip().lower() != query.strip().lower():
+        # Only issue secondary raw-query vector search if meaning query returned fewer than 2 hits
+        if len(results) < min(retrieval_k, 2) and meaning_query.strip().lower() != query.strip().lower():
             raw_results = await asyncio.to_thread(
                 vector_store.similarity_search_with_score,
                 query=query,
@@ -283,8 +317,8 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
             results.sort(key=lambda x: x[1], reverse=True)
             results = results[:retrieval_k]
 
-        # Resilient Database Fallback: If vector store returned 0 or sparse chunks for scoped documents,
-        # directly fetch chunks from database so user-uploaded documents are never lost
+        # Resilient Lexical/Summary Database Fallback: If vector store returned 0 or sparse chunks for scoped documents,
+        # search DB chunks by lexical keyword overlap (for Q&A) or evenly sample (for summaries) without fake 1.0 scores
         if (not results or len(results) < 2) and doc_filter and doc_filter != ["__none__"]:
             try:
                 from app import database
@@ -295,35 +329,74 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
                         select(DocumentChunk)
                         .where(DocumentChunk.document_id.in_(doc_filter))
                         .order_by(DocumentChunk.chunk_index.asc())
-                        .limit(retrieval_k)
                     )
+                    if is_summary:
+                        stmt = stmt.limit(max(retrieval_k * 3, 24))
                     db_res = await s_db.execute(stmt)
                     db_chunks = db_res.scalars().all()
                     if db_chunks:
-                        logger.info(f"Retrieved {len(db_chunks)} chunks directly from DB for scoped documents {doc_filter}")
                         existing_ids = {
                             (doc.metadata or {}).get("chunk_id", str(id(doc)))
                             for doc, _ in results
                         }
-                        for dc in db_chunks:
-                            meta = dict(dc.chunk_metadata or {})
-                            meta.setdefault("document_id", dc.document_id)
-                            meta.setdefault("chunk_id", dc.id)
-                            meta.setdefault("chunk_index", dc.chunk_index)
-                            meta.setdefault("filename", meta.get("filename", "document"))
-                            meta.setdefault("page", meta.get("page", 1))
-                            if dc.id not in existing_ids:
-                                doc_obj = LCDocument(page_content=dc.content, metadata=meta)
-                                results.append((doc_obj, 1.0))
+                        if is_summary:
+                            step = max(1, len(db_chunks) // retrieval_k)
+                            sampled = db_chunks[::step][:retrieval_k]
+                            for dc in sampled:
+                                if dc.id in existing_ids:
+                                    continue
+                                meta = dict(dc.chunk_metadata or {})
+                                meta.setdefault("document_id", dc.document_id)
+                                meta.setdefault("chunk_id", dc.id)
+                                meta.setdefault("chunk_index", dc.chunk_index)
+                                meta.setdefault("filename", meta.get("filename", "document"))
+                                meta.setdefault("page", meta.get("page", 1))
+                                meta["from_db_fallback"] = True
+                                results.append((LCDocument(page_content=dc.content, metadata=meta), 0.50))
                                 existing_ids.add(dc.id)
+                        else:
+                            q_tokens = {
+                                t.lower()
+                                for t in re.findall(r"\w+", f"{query} {meaning_query}")
+                                if len(t) > 2 and t.lower() not in COMMON_STOPWORDS and t.lower() not in META_QUERY_TOKENS
+                            }
+                            if q_tokens:
+                                scored_db: List[tuple[Any, float]] = []
+                                for dc in db_chunks:
+                                    if dc.id in existing_ids:
+                                        continue
+                                    content_lower = (dc.content or "").lower()
+                                    matches = sum(1 for tok in q_tokens if tok in content_lower)
+                                    if matches > 0:
+                                        coverage = matches / len(q_tokens)
+                                        lex_score = round(min(0.85, 0.25 + (0.60 * coverage)), 3)
+                                        scored_db.append((dc, lex_score))
+                                scored_db.sort(key=lambda item: item[1], reverse=True)
+                                for dc, lex_score in scored_db[:retrieval_k]:
+                                    meta = dict(dc.chunk_metadata or {})
+                                    meta.setdefault("document_id", dc.document_id)
+                                    meta.setdefault("chunk_id", dc.id)
+                                    meta.setdefault("chunk_index", dc.chunk_index)
+                                    meta.setdefault("filename", meta.get("filename", "document"))
+                                    meta.setdefault("page", meta.get("page", 1))
+                                    meta["from_db_fallback"] = True
+                                    results.append((LCDocument(page_content=dc.content, metadata=meta), lex_score))
+                                    existing_ids.add(dc.id)
+                                if scored_db:
+                                    logger.info(
+                                        f"Lexical DB fallback matched {len(scored_db)} chunks for scoped documents {doc_filter}"
+                                    )
+                        results.sort(key=lambda x: x[1], reverse=True)
                         results = results[:retrieval_k]
             except Exception as db_err:
                 logger.warning(f"Fallback DB chunk retrieval notice: {db_err}")
 
+        raw_docs = [doc for doc, _ in results]
+        deduped_docs = deduplicate_chunk_overlaps(raw_docs)
         documents: List[LCDocument] = []
         citations: List[Citation] = []
 
-        for doc, score in results:
+        for doc, (_, score) in zip(deduped_docs, results):
             documents.append(doc)
             meta = doc.metadata or {}
             citations.append(
@@ -332,6 +405,11 @@ async def retrieve_documents(state: AgentState) -> Dict[str, Any]:
                     filename=meta.get("filename", "unknown"),
                     chunk_id=meta.get("chunk_id", "unknown"),
                     page=meta.get("page", 1),
+                    chunk_index=meta.get("chunk_index"),
+                    start_line=meta.get("start_line"),
+                    end_line=meta.get("end_line"),
+                    section=meta.get("section"),
+                    matched_quote=extract_best_quote_from_chunk(doc.page_content, query=query),
                     excerpt=doc.page_content[:280] + ("..." if len(doc.page_content) > 280 else ""),
                     relevance_score=round(score, 3),
                 )
@@ -388,8 +466,7 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
     is_summary = (
         semantic_intent == "summarization_synthesis"
         or len(domain_tokens) == 0
-        or is_documentation_required(query)
-        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways|in this room|uploaded document)\b"])
+        or any(re.search(pat, query.lower()) for pat in [r"\b(summariz|summary|overview|key concepts|key points|main points|takeaways)\b"])
     )
 
     # For broad summarization/overview inquiries over scoped documents, all retrieved chunks provide context for synthesis
@@ -417,6 +494,7 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
     # Fast-pass: if top vector similarity score is already high and domain tokens overlap, skip LLM grading
     fast_pass_thresh = float(getattr(settings, "GRADING_FAST_PASS_SCORE", 0.55))
     top_score = 0.0
+    top_is_fallback = bool(documents and (documents[0].metadata or {}).get("from_db_fallback"))
     if citations:
         first_c = citations[0]
         top_score = float(first_c.relevance_score if isinstance(first_c, Citation) else first_c.get("relevance_score", 0.0))
@@ -424,9 +502,9 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
     chunks_to_grade = documents[: min(len(documents), 4)]
     overlapping_indices: List[int] = []
     for idx, doc in enumerate(chunks_to_grade):
-        doc_text = doc.page_content[:600].lower()
+        doc_text = doc.page_content.lower()
         has_overlap = any(t in doc_text for t in domain_tokens) if domain_tokens else True
-        if has_overlap or len(domain_tokens) < 2:
+        if has_overlap:
             overlapping_indices.append(idx)
 
     if not overlapping_indices:
@@ -438,7 +516,7 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
             "status_update": "Documents not sufficiently relevant.",
         }
 
-    if top_score >= fast_pass_thresh:
+    if top_score >= fast_pass_thresh and not top_is_fallback:
         logger.info(f"Fast-pass grading: top score {top_score:.3f} >= {fast_pass_thresh:.2f}; skipping LLM grading.")
         kept_docs = [chunks_to_grade[i] for i in overlapping_indices]
         kept_cits = [c for idx, c in enumerate(citations) if idx in set(overlapping_indices)]
@@ -449,13 +527,13 @@ async def grade_documents(state: AgentState) -> Dict[str, Any]:
             "status_update": f"Fast-verified {len(kept_docs)} high-confidence chunk(s).",
         }
 
-    # Single batched LLM call to grade all overlapping chunks at once (replaces 4 sequential calls)
-    model = ModelFactory.get_chat_model(
+    # Single batched LLM call via fast utility model to grade overlapping chunks at once
+    model = ModelFactory.get_utility_chat_model(
         provider_name=state.get("provider"),
         model_name=state.get("model"),
         temperature=0.0,
         streaming=False,
-        num_predict=24,
+        max_tokens=20,
     )
 
     relevant_docs: List[LCDocument] = []
@@ -539,12 +617,12 @@ async def rewrite_query(state: AgentState) -> Dict[str, Any]:
         }
 
     try:
-        model = ModelFactory.get_chat_model(
+        model = ModelFactory.get_utility_chat_model(
             provider_name=state.get("provider"),
             model_name=state.get("model"),
-            temperature=0.2,
+            temperature=0.1,
             streaming=False,
-            num_predict=64,
+            max_tokens=48,
         )
 
         prompt_content = f"Original Query: {original_query}\nRewrite for semantic search:"
@@ -584,16 +662,24 @@ async def rewrite_query(state: AgentState) -> Dict[str, Any]:
 
 async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
     """Generate answer grounded strictly in retrieved context with anti-injection fences."""
+    t_gen_start = time.perf_counter()
     query = state.get("original_query") or state.get("query", "")
     intent = state.get("intent", "qa")
     documents = state.get("documents", [])
+    settings = get_settings()
+    provider_name = state.get("provider")
+    model_name = state.get("model")
 
-    model = ModelFactory.get_chat_model(
-        provider_name=state.get("provider"),
-        model_name=state.get("model"),
-        temperature=state.get("temperature", 0.2),
-        streaming=False,
-    )
+    def _get_gen_model(sem_intent: Optional[str] = None):
+        token_budget = ModelFactory.get_intent_token_budget(sem_intent, intent)
+        kwargs = {"max_tokens": token_budget} if token_budget is not None else {}
+        return ModelFactory.get_chat_model(
+            provider_name=provider_name,
+            model_name=model_name,
+            temperature=state.get("temperature", 0.2),
+            streaming=False,
+            **kwargs,
+        )
 
     if intent == "guardrail_blocked":
         return {
@@ -623,7 +709,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
             greeting_messages.extend(format_chat_history_messages(state.get("chat_history", []), query))
             greeting_messages.append(HumanMessage(content=query))
 
-            resp = await model.ainvoke(greeting_messages)
+            resp = await _get_gen_model("greeting").ainvoke(greeting_messages)
             answer = resp.content if hasattr(resp, "content") else str(resp)
             return {
                 "answer": answer,
@@ -691,7 +777,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
                 app_messages.append(SystemMessage(content=state["memory_context"]))
             app_messages.extend(format_chat_history_messages(state.get("chat_history", []), query))
             app_messages.append(HumanMessage(content=prompt_content))
-            resp = await model.ainvoke(app_messages)
+            resp = await _get_gen_model("app_creation").ainvoke(app_messages)
             ans = resp.content if hasattr(resp, "content") else str(resp)
             return {
                 "answer": ans,
@@ -723,19 +809,23 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
 
     if not documents:
         if not needs_vis:
-            # Analyze whether query strictly requires proprietary documentation or LLM can produce sensible output
-            requires_doc = is_documentation_required(query)
+            # Analyze whether query requires workspace documentation or can be answered from general principles
+            requires_doc = should_require_scoped_docs(
+                query,
+                document_ids=state.get("document_ids"),
+                semantic_intent=state.get("semantic_intent"),
+            )
 
             if requires_doc:
                 return {
                     "answer": "The provided documents do not contain sufficient information to answer this question. Please upload relevant files or verify the query.",
                     "citations": [],
                     "generation_grounded": False,
-                    "status_update": "Specific documentation required to answer this inquiry.",
+                    "status_update": "No matching document evidence found for this inquiry.",
                 }
 
             # Generate sensible, high-quality output recursively from domain principles aligned with query meaning
-            meaning_profile = analyze_query_meaning(query)
+            meaning_profile = resolve_meaning_profile(state.get("meaning_profile"), query)
             if state.get("stream_mode"):
                 return {
                     "answer": "",
@@ -749,10 +839,8 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
                     "status_update": f"Streaming sensible output aligned with {meaning_profile.intent_label} (no workspace documents provided).",
                 }
             logger.info(f"No grounded documents found; producing meaning-aligned ungrounded response ({meaning_profile.intent_label}) for query: '{query[:60]}'")
-            ungrounded_prompt = build_meaning_aligned_ungrounded_prompt(query, meaning_profile)
-            ungrounded_messages = [
-                SystemMessage(content=ungrounded_prompt),
-            ]
+            static_p, dynamic_s = build_split_ungrounded_prompts(query, meaning_profile)
+            ungrounded_messages = format_system_messages_for_cache(static_p, dynamic_s, provider_name)
             if state.get("memory_context"):
                 ungrounded_messages.append(SystemMessage(content=state["memory_context"]))
 
@@ -760,7 +848,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
             ungrounded_messages.append(HumanMessage(content=query))
 
             try:
-                resp = await model.ainvoke(ungrounded_messages)
+                resp = await _get_gen_model(meaning_profile.intent).ainvoke(ungrounded_messages)
                 ans = resp.content if hasattr(resp, "content") else str(resp)
                 return {
                     "answer": ans,
@@ -800,35 +888,29 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
             ),
         ]
     else:
-        # Format context with explicit separation and sanitization
-        formatted_contexts = []
-        for i, doc in enumerate(documents):
-            meta = doc.metadata or {}
-            source_name = meta.get("filename", f"doc_{i+1}")
-            page_num = meta.get("page", 1)
-            cleaned_content = sanitize_retrieved_text(doc.page_content)
-            formatted_contexts.append(
-                f"--- Source: {source_name} (Page {page_num}) ---\n{cleaned_content}"
-            )
+        # Format context with numbered provenance headers, sanitization, and token-budget pruning
+        context_budget = int(getattr(settings, "CONTEXT_TOKEN_BUDGET", 1800))
+        context_str, comp_stats = format_grounded_context_chunks(documents, query, max_tokens=context_budget)
 
-        context_str = "\n\n".join(formatted_contexts)
-
-        # Build meaning-aligned prompt messages in direct correspondence with user query meaning
-        meaning_profile = analyze_query_meaning(query)
-        grounded_system_prompt = build_meaning_aligned_grounded_prompt(query, meaning_profile)
-        messages = [
-            SystemMessage(content=grounded_system_prompt),
-        ]
+        # Build prefix-cache-ordered meaning-aligned prompt messages
+        meaning_profile = resolve_meaning_profile(state.get("meaning_profile"), query)
+        static_p, dynamic_s = build_split_grounded_prompts(query, meaning_profile)
+        messages = format_system_messages_for_cache(static_p, dynamic_s, provider_name)
 
         # Incorporate retrieved low-memory context (Global & User-Specific, STM & LTM)
         if state.get("memory_context"):
             messages.append(SystemMessage(content=state["memory_context"]))
 
-        # Incorporate recent chat history dialogue turns
+        # Incorporate token-budgeted chat history dialogue turns
         messages.extend(format_chat_history_messages(state.get("chat_history", []), query))
 
         user_prompt = GROUNDED_RAG_USER_PROMPT.format(query=query, context=context_str)
         messages.append(HumanMessage(content=user_prompt))
+        if comp_stats["tokens_saved"] > 0:
+            logger.info(
+                f"Inference optimization: pruned context {comp_stats['original_tokens']}->{comp_stats['compressed_tokens']} tokens "
+                f"(saved={comp_stats['tokens_saved']})"
+            )
 
     if needs_vis:
         logger.info(f"Parallel Execution triggered: Generating textual answer and graphical representation for query: '{query[:60]}'")
@@ -841,7 +923,7 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
                 ),
             ]
             try:
-                resp = await model.ainvoke(vis_prompt)
+                resp = await _get_gen_model("technical_code").ainvoke(vis_prompt)
                 raw_code = resp.content if hasattr(resp, "content") else str(resp)
                 exec_res = await execute_code_safely(raw_code, timeout=10.0)
                 return exec_res.to_dict()
@@ -872,7 +954,8 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
             }
 
         # Concurrently execute Track A (Textual synthesis) and Track B (Visual code generation & sandbox execution)
-        text_task = model.ainvoke(messages)
+        gen_intent = meaning_profile.intent if 'meaning_profile' in locals() else state.get("semantic_intent")
+        text_task = _get_gen_model(gen_intent).ainvoke(messages)
         vis_task = _generate_visualization_artifact()
 
         text_result, vis_result = await asyncio.gather(text_task, vis_task, return_exceptions=True)
@@ -926,8 +1009,11 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
         }
 
     try:
-        response = await model.ainvoke(messages)
+        gen_intent = meaning_profile.intent if 'meaning_profile' in locals() else state.get("semantic_intent")
+        response = await _get_gen_model(gen_intent).ainvoke(messages)
         answer = response.content if hasattr(response, "content") else str(response)
+        gen_ms = round((time.perf_counter() - t_gen_start) * 1000, 1)
+        logger.info(f"Inference telemetry [generate]: intent={gen_intent or intent} latency_ms={gen_ms}")
 
         # Consolidate interaction into short-term / long-term memory
         try:
@@ -963,12 +1049,45 @@ async def generate_grounded_answer(state: AgentState) -> Dict[str, Any]:
 
 
 async def check_grounding(state: AgentState) -> Dict[str, Any]:
-    """Validate that the generated answer is grounded and does not contain unsupported claims."""
+    """Validate that the generated answer is grounded and attach verified document evidence locations."""
     answer = state.get("answer", "")
     documents = state.get("documents", [])
+    citations = state.get("citations", [])
+    query = state.get("original_query") or state.get("query", "")
 
-    if not documents or "do not contain sufficient information" in answer:
-        return {"generation_grounded": True}
+    if state.get("stream_mode") and not answer:
+        return {"generation_grounded": bool(documents), "status_update": "Ready for streamed grounding verification."}
 
-    # For fast and safe validation, inspect answer
-    return {"generation_grounded": True, "status_update": "Verification complete."}
+    if not documents:
+        return {"generation_grounded": False if answer and "do not contain sufficient information" not in answer.lower() else True}
+
+    enriched_citations = enrich_citations_with_evidence(citations, documents, query=query, answer=answer)
+    g_res = verify_answer_grounding(answer=answer, documents=documents, citations=enriched_citations, query=query)
+    is_grounded = bool(g_res["is_grounded"])
+
+    appendix = build_evidence_appendix(
+        citations=enriched_citations,
+        answer=answer,
+        is_grounded=is_grounded,
+        unsupported_claims=g_res.get("unsupported_claims"),
+    )
+    updated_answer = f"{answer.rstrip()}{appendix}" if appendix else answer
+
+    status_msg = (
+        f"Verification complete (grounding score {round(g_res['grounding_score'] * 100)}%)."
+        if is_grounded
+        else "Grounding warning: unverified claims detected against retrieved documents."
+    )
+    if not is_grounded:
+        logger.warning(
+            f"Grounding audit flagged unsupported claims for query='{query[:50]}': "
+            f"score={g_res['grounding_score']}, unsupported={g_res['unsupported_claims']}, "
+            f"out_of_bounds={g_res['out_of_bounds_citations']}"
+        )
+
+    return {
+        "answer": updated_answer,
+        "citations": enriched_citations,
+        "generation_grounded": is_grounded,
+        "status_update": status_msg,
+    }

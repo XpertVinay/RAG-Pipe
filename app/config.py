@@ -114,6 +114,20 @@ class Settings(BaseSettings):
     GRADING_FAST_PASS_SCORE: float = 0.55
     FAST_GREETING_ENABLED: bool = True
 
+    # Inference Optimization: Tiered Utility Model Routing & Token Budgeting
+    ENABLE_UTILITY_MODEL_ROUTING: bool = True
+    UTILITY_CHAT_PROVIDER: Optional[str] = None
+    UTILITY_CHAT_MODEL: Optional[str] = None
+    OLLAMA_UTILITY_MODEL: Optional[str] = None
+    SEMANTIC_CACHE_ENABLED: bool = True
+    SEMANTIC_CACHE_SIMILARITY_THRESHOLD: float = 0.94
+    SEMANTIC_CACHE_MAX_ITEMS: int = 256
+    CONTEXT_TOKEN_BUDGET: int = 1800
+    CHAT_HISTORY_TOKEN_BUDGET: int = 600
+    DYNAMIC_MAX_TOKENS_ENABLED: bool = True
+    ANTHROPIC_PROMPT_CACHING_ENABLED: bool = True
+    VALIDATOR_FAST_PASS_ENABLED: bool = True
+
     # External Provider Keys
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"

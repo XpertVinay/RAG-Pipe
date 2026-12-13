@@ -180,7 +180,12 @@
         drawerOpenFileBtn.style.display = 'inline-flex';
       }
 
-      const metaStr = `Page ${data.page} of ${data.total_pages || 1} • Chunk ${data.chunk_id || 'N/A'}`;
+      const activeCit = activeEvidenceState.allCitations?.[activeEvidenceState.activeCitationIndex] || {};
+      const lineStr = (activeCit.start_line != null && activeCit.end_line != null)
+        ? ` • Lines ${activeCit.start_line}-${activeCit.end_line}`
+        : '';
+      const secStr = activeCit.section ? ` • § ${activeCit.section}` : '';
+      const metaStr = `Page ${data.page} of ${data.total_pages || 1}${lineStr}${secStr} • Chunk ${data.chunk_id || 'N/A'}`;
       if (evidenceMetaText) evidenceMetaText.textContent = metaStr;
       if (drawerMetaText) drawerMetaText.textContent = metaStr;
 
@@ -262,10 +267,12 @@
       updateEvidenceViewMode(activeEvidenceState.viewMode);
 
       setTimeout(() => {
-        const firstMatch = document.querySelector('.matched-line');
-        if (firstMatch) {
-          firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
+        [evidencePanelBody, evidenceDrawerBody, citationModalBody].forEach((target) => {
+          const firstMatch = target?.querySelector('.matched-line');
+          if (firstMatch) {
+            firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
       }, 150);
     } catch (err) {
       const errorHtml = `
@@ -305,8 +312,18 @@
       evidenceScoreBadge.style.display = 'inline-flex';
       evidenceScoreBadge.className = `evidence-score-pill ${matchPct >= 70 ? '' : matchPct >= 50 ? 'score-mid' : 'score-low'}`;
     }
+    const locParts = [`Page ${c.page || 1}`];
+    if (c.start_line != null && c.end_line != null) {
+      locParts.push(`Lines ${c.start_line}-${c.end_line}`);
+    }
+    if (c.section) {
+      locParts.push(`§ ${c.section}`);
+    }
+    locParts.push(`Chunk ${c.chunk_id || 'N/A'}`);
+    const citMetaText = locParts.join(' • ');
+
     if (evidenceMetaText) {
-      evidenceMetaText.textContent = `Page ${c.page || 1} • Chunk ${c.chunk_id || 'N/A'}`;
+      evidenceMetaText.textContent = citMetaText;
     }
 
     // 2. Update Mobile Drawer Header
@@ -321,7 +338,7 @@
       drawerScoreBadge.className = `evidence-score-pill ${matchPct >= 70 ? '' : matchPct >= 50 ? 'score-mid' : 'score-low'}`;
     }
     if (drawerMetaText) {
-      drawerMetaText.textContent = `Page ${c.page || 1} • Chunk ${c.chunk_id || 'N/A'}`;
+      drawerMetaText.textContent = citMetaText;
     }
 
     // 3. Update Citations Selector Bars

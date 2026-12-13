@@ -793,6 +793,51 @@ body, .sidebar, .main-chat, .chat-navbar, .room-context-banner, .chat-input-area
   border-color: rgba(0, 0, 0, 0.15);
 }
 
+[data-theme="light"] .bubble-markdown a {
+  color: #2563eb;
+}
+
+[data-theme="light"] .bubble-markdown mark {
+  background: rgba(250, 204, 21, 0.35);
+  color: #713f12;
+}
+
+[data-theme="light"] .bubble-markdown kbd {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a;
+  box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.15);
+}
+
+[data-theme="light"] .bubble-markdown details {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .bubble-markdown blockquote {
+  background: rgba(37, 99, 235, 0.05);
+  border-left-color: #2563eb;
+  color: #334155;
+}
+
+[data-theme="light"] .markdown-table td,
+[data-theme="light"] .bubble-markdown table:not(.markdown-table) td {
+  color: #1e293b;
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .markdown-table th,
+[data-theme="light"] .bubble-markdown table:not(.markdown-table) th {
+  background: #f1f5f9;
+  color: #090d16;
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .markdown-table tr:hover td {
+  background: rgba(37, 99, 235, 0.04);
+  color: #090d16;
+}
+
 [data-theme="light"] .citation-badge,
 [data-theme="light"] .doc-ref-pill {
   background: rgba(37, 99, 235, 0.08);

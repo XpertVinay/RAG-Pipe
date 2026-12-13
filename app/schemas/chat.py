@@ -11,6 +11,11 @@ class Citation(BaseModel):
     filename: str
     chunk_id: str
     page: Optional[int] = None
+    chunk_index: Optional[int] = None
+    start_line: Optional[int] = None
+    end_line: Optional[int] = None
+    section: Optional[str] = None
+    matched_quote: Optional[str] = None
     excerpt: str
     relevance_score: Optional[float] = None
 

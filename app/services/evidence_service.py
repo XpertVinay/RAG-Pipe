@@ -55,17 +55,19 @@ class EvidenceExtractor:
         page_text: str,
         chunk_content: Optional[str] = None,
         query: Optional[str] = None,
+        start_line: Optional[int] = None,
+        end_line: Optional[int] = None,
     ) -> List[EvidenceHighlightLine]:
-        """Compute matching phrases and query token overlap to score each line in page text."""
+        """Compute matching phrases, chunk line-range coverage, and query token overlap for each line."""
         match_phrases: List[str] = []
         if chunk_content:
             chunk_clean_text = chunk_content.replace("\r\n", "\n").replace("\r", "\n")
             for s in re.split(r"[\n.]+", chunk_clean_text):
-                s_clean = s.strip()
-                if len(s_clean) >= 15:
+                s_clean = re.sub(r"\s+", " ", s).strip()
+                if len(s_clean) >= 6:
                     match_phrases.append(s_clean.lower())
 
-        query_tokens = [t.lower() for t in re.findall(r"\w+", query or "") if len(t) > 3]
+        query_tokens = [t.lower() for t in re.findall(r"\w+", query or "") if len(t) > 2]
 
         clean_text = (page_text or "").replace("\r\n", "\n").replace("\r", "\n").replace("\f", "\n")
         raw_lines = clean_text.split("\n")
@@ -73,20 +75,26 @@ class EvidenceExtractor:
 
         for idx, line in enumerate(raw_lines, start=1):
             sanitized_line = re.sub(r"[\r\x00-\x08\x0B\x0C\x0E-\x1F]", "", line)
-            line_clean = sanitized_line.strip()
+            line_clean = re.sub(r"\s+", " ", sanitized_line).strip()
             line_lower = line_clean.lower()
             is_match = False
             score = 0.0
 
             if line_clean:
-                # 1. Exact or partial chunk phrase match
+                # 1. Exact or partial chunk phrase match (whitespace-normalized)
                 for phrase in match_phrases:
-                    if phrase in line_lower or line_lower in phrase:
+                    if phrase in line_lower or (len(line_lower) >= 6 and line_lower in phrase):
                         is_match = True
                         score = max(score, 0.95)
                         break
 
-                # 2. Query token overlap
+                # 2. Stored chunk line-range attribution fallback
+                if not is_match and start_line is not None and end_line is not None:
+                    if start_line <= idx <= end_line:
+                        is_match = True
+                        score = max(score, 0.75)
+
+                # 3. Query token overlap
                 if query_tokens:
                     overlap = sum(1 for tok in query_tokens if tok in line_lower)
                     if overlap >= 2 or (len(query_tokens) == 1 and overlap == 1):
@@ -117,9 +125,10 @@ class EvidenceExtractor:
         chunk_content = chunk_obj.content if chunk_obj else None
         chunk_index = chunk_obj.chunk_index if chunk_obj else None
         chunk_id = chunk_obj.id if chunk_obj else None
+        chunk_meta = (chunk_obj.chunk_metadata or {}) if chunk_obj else {}
 
         if chunk_obj and (not page or page == 1):
-            page = chunk_obj.chunk_metadata.get("page", 1)
+            page = chunk_meta.get("page", 1)
 
         file_path = Path(doc.storage_path)
         page_text, total_pages, effective_page = cls.extract_page_text(file_path, doc.file_type, page)
@@ -128,7 +137,13 @@ class EvidenceExtractor:
         if not page_text and chunk_content:
             page_text = chunk_content
 
-        highlight_lines = cls.compute_highlights(page_text, chunk_content, query)
+        highlight_lines = cls.compute_highlights(
+            page_text,
+            chunk_content,
+            query,
+            start_line=chunk_meta.get("start_line"),
+            end_line=chunk_meta.get("end_line"),
+        )
 
         token_qs = f"?token={token}" if token else ""
         file_url = f"/api/documents/{doc.id}/file{token_qs}#page={effective_page}"

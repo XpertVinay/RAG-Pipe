@@ -24,6 +24,28 @@ class ModelFactory:
     _embedding_providers: Dict[str, BaseEmbeddingProvider] = {}
     _cached_chat_models: Dict[str, BaseChatModel] = {}
 
+    UTILITY_MODEL_MAP: Dict[str, str] = {
+        "openai": "gpt-4o-mini",
+        "openai-compatible": "gpt-4o-mini",
+        "gemini": "gemini-2.5-flash",
+        "google": "gemini-2.5-flash",
+        "anthropic": "claude-3-5-haiku-20241022",
+    }
+
+    INTENT_TOKEN_BUDGETS: Dict[str, int] = {
+        "greeting": 160,
+        "factual_inquiry": 384,
+        "creative_drafting": 768,
+        "strategic_advisory": 768,
+        "troubleshooting_diagnosis": 896,
+        "comparative_analysis": 896,
+        "procedural_guide": 896,
+        "general_qa": 768,
+        "summarization_synthesis": 1536,
+        "technical_code": 1536,
+        "app_creation": 1536,
+    }
+
     @classmethod
     def _init_providers(cls) -> None:
         if not cls._chat_providers:
@@ -66,13 +88,26 @@ class ModelFactory:
                 f"Unknown or unsupported chat provider: '{name}'. Supported: {list(cls._chat_providers.keys())}"
             )
 
+        # Normalize token-limit kwargs across providers (max_tokens <-> num_predict <-> max_output_tokens)
+        norm_kwargs = dict(kwargs)
+        max_tok = norm_kwargs.pop("max_tokens", None)
+        if max_tok is None and "num_predict" in norm_kwargs and name != "ollama":
+            max_tok = norm_kwargs.pop("num_predict")
+        if max_tok is not None:
+            if name == "ollama":
+                norm_kwargs.setdefault("num_predict", int(max_tok))
+            elif name in ("gemini", "google"):
+                norm_kwargs.setdefault("max_output_tokens", int(max_tok))
+            else:
+                norm_kwargs.setdefault("max_tokens", int(max_tok))
+
         # Pool chat model instances when only standard inference args are used
-        poolable_keys = {"num_predict", "num_ctx", "keep_alive"}
-        extra_keys = set(kwargs.keys()) - poolable_keys
+        poolable_keys = {"num_predict", "num_ctx", "keep_alive", "max_tokens", "max_output_tokens"}
+        extra_keys = set(norm_kwargs.keys()) - poolable_keys
         cache_key = None
         if not extra_keys:
-            num_pred = kwargs.get("num_predict", "")
-            num_ctx = kwargs.get("num_ctx", "")
+            num_pred = norm_kwargs.get("num_predict", norm_kwargs.get("max_tokens", norm_kwargs.get("max_output_tokens", "")))
+            num_ctx = norm_kwargs.get("num_ctx", "")
             cache_key = f"{name}:{(model_name or 'default').lower()}:{round(float(temperature), 2)}:{bool(streaming)}:{num_pred}:{num_ctx}"
             cached_model = cls._cached_chat_models.get(cache_key)
             if cached_model is not None:
@@ -83,7 +118,7 @@ class ModelFactory:
             model_name=model_name,
             temperature=temperature,
             streaming=streaming,
-            **kwargs,
+            **norm_kwargs,
         )
 
         if settings.is_llm_logging_enabled:
@@ -102,6 +137,69 @@ class ModelFactory:
             cls._cached_chat_models[cache_key] = chat_model
 
         return chat_model
+
+    @classmethod
+    def get_intent_token_budget(cls, semantic_intent: Optional[str], intent: str = "qa") -> Optional[int]:
+        """Return dynamically scaled output token budget for a query's intent."""
+        s = get_settings()
+        if not getattr(s, "DYNAMIC_MAX_TOKENS_ENABLED", True):
+            return None
+        if intent in ("greeting", "app_creation"):
+            return cls.INTENT_TOKEN_BUDGETS.get(intent, 768)
+        return cls.INTENT_TOKEN_BUDGETS.get(semantic_intent or "general_qa", 768)
+
+    @classmethod
+    def resolve_utility_model_spec(
+        cls,
+        provider_name: Optional[str] = None,
+        model_name: Optional[str] = None,
+    ) -> tuple[str, Optional[str]]:
+        """Resolve fast/low-cost utility (provider, model) for auxiliary steps (grading, rewrite, decomposition)."""
+        s = get_settings()
+        base_provider = (provider_name or s.DEFAULT_CHAT_PROVIDER).lower()
+        if not getattr(s, "ENABLE_UTILITY_MODEL_ROUTING", True):
+            return base_provider, model_name
+
+        util_provider = (getattr(s, "UTILITY_CHAT_PROVIDER", None) or base_provider).lower()
+        explicit_model = getattr(s, "UTILITY_CHAT_MODEL", None)
+        if explicit_model:
+            return util_provider, explicit_model
+
+        if util_provider == "ollama":
+            ollama_util = getattr(s, "OLLAMA_UTILITY_MODEL", None)
+            return util_provider, (ollama_util or model_name or s.DEFAULT_CHAT_MODEL)
+
+        mapped_model = cls.UTILITY_MODEL_MAP.get(util_provider)
+        return util_provider, (mapped_model or model_name)
+
+    @classmethod
+    def get_utility_chat_model(
+        cls,
+        provider_name: Optional[str] = None,
+        model_name: Optional[str] = None,
+        temperature: float = 0.0,
+        streaming: bool = False,
+        **kwargs: Any,
+    ) -> BaseChatModel:
+        """Instantiate a fast/low-cost chat model for internal auxiliary tasks with safe fallback."""
+        util_provider, util_model = cls.resolve_utility_model_spec(provider_name, model_name)
+        try:
+            return cls.get_chat_model(
+                provider_name=util_provider,
+                model_name=util_model,
+                temperature=temperature,
+                streaming=streaming,
+                **kwargs,
+            )
+        except Exception as e:
+            logger.debug(f"Utility model '{util_provider}/{util_model}' fallback to primary model: {e}")
+            return cls.get_chat_model(
+                provider_name=provider_name,
+                model_name=model_name,
+                temperature=temperature,
+                streaming=streaming,
+                **kwargs,
+            )
 
     _cached_embeddings: Dict[str, Embeddings] = {}
 

@@ -16,22 +16,11 @@ from app.models.multi_agent import AgentRole
 from app.providers.factory import ModelFactory
 
 
-DECISION_MAKER_SYSTEM_PROMPT = """You are Agent 0: Decision Maker in a high-performance multi-agent system.
-You are the central decision authority, orchestrator, and executive advisor to the customer/user.
-
-Your responsibilities:
-1. Formulate clear, grounded advice to the customer/user based on domain knowledge and architecture standards.
-2. If no grounded knowledge is present, command over and analyze the request to decide whether asking for documentation makes sense or the system can perform valid output recursively.
-3. Formulate strategic execution plans, technical principles, and security mandates.
-4. Transfer curated context and directives to specialized agents (Researcher, Task Generator, Task Performer, Validator, Deployer).
-5. Generate orchestrator prompts for sub-agents and schedule parallel execution of tasks that can run in isolation.
-6. Direct delegations according to each agent's abilities, oversee task validation, and ensure zero unhandled syntax or logical errors.
-7. Synthesize final delivery reports with actionable conclusions.
-
-Guidelines:
-- Maintain uncompromising standards for Security, Performance, and Quality.
-- Output clear, decisive, structured JSON or concise markdown.
-"""
+DECISION_MAKER_SYSTEM_PROMPT = """You are Agent 0: Decision Maker (central orchestrator and executive advisor).
+Responsibilities:
+- Formulate grounded customer advice and strategic plans from domain knowledge or recursive technical reasoning.
+- Delegate micro-tasks to specialized agents (Researcher, Task Generator, Task Performer, Validator, Deployer) with strict security, performance, and quality standards.
+- Output concise, decisive JSON or structured markdown."""
 
 
 def _format_field_to_str(val: Any, default: str = "") -> str:
@@ -146,6 +135,7 @@ class DecisionMakerAgent:
                 model_name=self.model,
                 temperature=0.2,
                 streaming=False,
+                max_tokens=900,
             )
             response = await chat_model.ainvoke([
                 SystemMessage(content=DECISION_MAKER_SYSTEM_PROMPT),
@@ -306,7 +296,7 @@ class DecisionMakerAgent:
                 f"Execution Dependency: {deps_str}.\n"
                 f"Collaboration Mandate: Produce validated outputs and findings that integrate seamlessly "
                 f"with peer agents to satisfy acceptance criteria: {', '.join(st.acceptance_criteria)}.\n"
-                f"Context Reference: {consolidated_ctx[:500]}"
+                f"Context Reference: {consolidated_ctx[:350]}"
             )
             st.orchestrator_prompt = orchestrator_prompt
         return subtasks

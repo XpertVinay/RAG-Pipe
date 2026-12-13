@@ -3,12 +3,20 @@
 import asyncio
 import json
 import re
+import time
 from typing import Any, AsyncGenerator, Dict, List, Optional
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from app.services.guardrail_service import guardrail_service
 
 from app.agent.graph import rag_agent_app
-from app.agent.nodes import detect_visualization_need, format_chat_history_messages
+from app.agent.grounding import (
+    build_evidence_appendix,
+    enrich_citations_with_evidence,
+    format_grounded_context_chunks,
+    verify_answer_grounding,
+)
+from app.agent.meaning import resolve_meaning_profile
+from app.agent.nodes import GREETING_PATTERNS, detect_visualization_need, format_chat_history_messages
 from app.agent.prompts import (
     GREETING_SYSTEM_PROMPT,
     GROUNDED_RAG_SYSTEM_PROMPT,
@@ -18,12 +26,25 @@ from app.agent.prompts import (
     analyze_query_meaning,
     build_meaning_aligned_grounded_prompt,
     build_meaning_aligned_ungrounded_prompt,
+    build_split_grounded_prompts,
+    build_split_ungrounded_prompts,
     is_documentation_required,
+    should_require_scoped_docs,
 )
 from app.agent.state import AgentState
 from app.config import get_settings
-from app.core.llm_cache import CachedLLMResponse, llm_concurrency_limiter, llm_response_cache
+from app.core.llm_cache import (
+    CachedLLMResponse,
+    llm_concurrency_limiter,
+    llm_response_cache,
+    lookup_cached_response,
+    store_cached_response,
+)
 from app.core.logging import logger
+from app.core.prompt_optimizer import (
+    format_system_messages_for_cache,
+    prune_context_to_budget,
+)
 from app.core.security import sanitize_retrieved_text
 from app.memory.manager import memory_manager
 from app.models.conversation import Message
@@ -136,9 +157,11 @@ async def stream_rag_agent(
     user_role: Optional[str] = None,
 ) -> AsyncGenerator[str, None]:
     """Execute LangGraph RAG workflow and yield Server-Sent Events."""
+    t_stream_start = time.perf_counter()
     chat_history = chat_history or []
     yield format_sse("status", {"message": "Analyzing query meaning and semantic intent..."})
 
+    pre_profile = analyze_query_meaning(query)
     initial_state: AgentState = {
         "query": query,
         "original_query": query,
@@ -155,10 +178,10 @@ async def stream_rag_agent(
         "temperature": temperature,
         "top_k": top_k,
         "intent": "qa",
-        "semantic_intent": None,
-        "semantic_intent_label": None,
-        "meaning_query": None,
-        "meaning_profile": None,
+        "semantic_intent": pre_profile.intent,
+        "semantic_intent_label": pre_profile.intent_label,
+        "meaning_query": pre_profile.meaning_query,
+        "meaning_profile": pre_profile.to_dict(),
         "documents": [],
         "citations": [],
         "retrieval_retry_count": 0,
@@ -172,82 +195,81 @@ async def stream_rag_agent(
         "status_update": "Starting workflow",
     }
 
-
     citations_list: List[Dict[str, Any]] = []
     accumulated_answer: str = ""
     settings = get_settings()
     eff_provider = (provider or settings.DEFAULT_CHAT_PROVIDER).lower()
     eff_model = model or settings.DEFAULT_CHAT_MODEL
-    cache_eligible = (
-        getattr(settings, "LLM_RESPONSE_CACHE_ENABLED", True)
-        and temperature <= 0.3
-        and not chat_history
-        and not detect_visualization_need(query)
-    )
-    cache_key = (
-        llm_response_cache.make_key(
-            query=query,
-            room_id=room_id,
-            document_ids=document_ids,
-            provider=eff_provider,
-            model=eff_model,
-            top_k=top_k,
-        )
-        if cache_eligible
-        else None
+    has_vis = detect_visualization_need(query)
+    is_greeting = any(re.match(p, query.strip(), re.IGNORECASE) for p in GREETING_PATTERNS)
+
+    cached, hit_type, cached_query_vec = await lookup_cached_response(
+        query=query,
+        meaning_query=pre_profile.meaning_query,
+        room_id=room_id,
+        document_ids=document_ids,
+        provider=eff_provider,
+        model=eff_model,
+        top_k=top_k,
+        chat_history=chat_history,
+        temperature=temperature,
+        has_visualization=has_vis,
+        semantic_intent=pre_profile.intent,
+        is_greeting=is_greeting,
     )
 
-    if cache_key:
-        cached = llm_response_cache.get(cache_key)
-        if cached is not None:
-            logger.info(f"LLMResponseCache HIT for query='{query[:40]}' (provider={eff_provider}, model={eff_model})")
-            yield format_sse("status", {"message": "Retrieved cached response..."})
-            if cached.citations:
-                yield format_sse("citations", {"citations": cached.citations})
-            meta_payload = {
-                "conversation_id": conversation_id,
-                "response_type": cached.response_type,
-                "intent": cached.intent,
-                "semantic_intent": cached.semantic_intent,
-                "semantic_intent_label": cached.semantic_intent_label,
-                "meaning_query": cached.meaning_query,
-                "has_citations": len(cached.citations) > 0,
-                "citation_count": len(cached.citations),
-                "generation_grounded": cached.generation_grounded,
-                "has_visualization": False,
-                "visualization": None,
-                "provider": eff_provider,
-                "model": eff_model,
-                "cache_hit": True,
-            }
-            yield format_sse("meta", meta_payload)
-            chunk_size = 24
-            for i in range(0, len(cached.answer), chunk_size):
-                yield format_sse("token", {"token": cached.answer[i : i + chunk_size]})
-                await asyncio.sleep(0.005)
-            if conversation_id and cached.answer:
-                try:
-                    from app import database
-                    async with database.AsyncSessionLocal() as db:
-                        db.add(
-                            Message(
-                                conversation_id=conversation_id,
-                                role="assistant",
-                                content=cached.answer,
-                                citations=cached.citations,
-                                metadata_info=meta_payload,
-                            )
+    if cached is not None:
+        logger.info(
+            f"Inference telemetry [stream cache HIT:{hit_type}]: query='{query[:40]}' "
+            f"provider={eff_provider} model={eff_model} latency_ms={round((time.perf_counter()-t_stream_start)*1000, 1)}"
+        )
+        yield format_sse("status", {"message": f"Retrieved cached response ({hit_type})..."})
+        if cached.citations:
+            yield format_sse("citations", {"citations": cached.citations})
+        meta_payload = {
+            "conversation_id": conversation_id,
+            "response_type": cached.response_type,
+            "intent": cached.intent,
+            "semantic_intent": cached.semantic_intent,
+            "semantic_intent_label": cached.semantic_intent_label,
+            "meaning_query": cached.meaning_query,
+            "has_citations": len(cached.citations) > 0,
+            "citation_count": len(cached.citations),
+            "generation_grounded": cached.generation_grounded,
+            "has_visualization": False,
+            "visualization": None,
+            "provider": eff_provider,
+            "model": eff_model,
+            "cache_hit": True,
+        }
+        yield format_sse("meta", meta_payload)
+        chunk_size = 24
+        for i in range(0, len(cached.answer), chunk_size):
+            yield format_sse("token", {"token": cached.answer[i : i + chunk_size]})
+            await asyncio.sleep(0.005)
+        if conversation_id and cached.answer:
+            try:
+                from app import database
+                async with database.AsyncSessionLocal() as db:
+                    db.add(
+                        Message(
+                            conversation_id=conversation_id,
+                            role="assistant",
+                            content=cached.answer,
+                            citations=cached.citations,
+                            metadata_info=meta_payload,
                         )
-                        await db.commit()
-                except Exception as db_err:
-                    logger.warning(f"Failed to persist cached assistant message: {db_err}")
-            yield format_sse("done", {
-                "answer": cached.answer,
-                "citations": cached.citations,
-                "visualization": None,
-                **meta_payload,
-            })
-            return
+                    )
+                    await db.commit()
+            except Exception as db_err:
+                logger.warning(f"Failed to persist cached assistant message: {db_err}")
+        yield format_sse("done", {
+            "answer": cached.answer,
+            "citations": cached.citations,
+            "visualization": None,
+            **meta_payload,
+        })
+        return
 
     try:
         yield format_sse("status", {"message": "Searching documents & preparing inference..."})
@@ -324,8 +346,12 @@ async def stream_rag_agent(
         generation_grounded = final_state.get("generation_grounded", True)
         visualization_data = final_state.get("visualization")
 
-        # Evaluate if query explicitly requires missing proprietary documentation
-        requires_doc = is_documentation_required(query)
+        # Evaluate if query requires scoped/missing documentation rather than ungrounded guessing
+        requires_doc = should_require_scoped_docs(
+            query,
+            document_ids=document_ids,
+            semantic_intent=final_state.get("semantic_intent"),
+        )
 
         is_app_create = final_state.get("is_app_creation", False) or (intent == "app_creation")
         suggested_app_name = final_state.get("suggested_app_name") or "Custom Application Project"
@@ -385,11 +411,14 @@ async def stream_rag_agent(
         )
         yield format_sse("status", {"message": status_synthesis})
 
+        token_budget = ModelFactory.get_intent_token_budget(semantic_intent, intent)
+        chat_kwargs = {"max_tokens": token_budget} if token_budget is not None else {}
         chat_model = ModelFactory.get_chat_model(
             provider_name=provider,
             model_name=model,
             temperature=temperature,
             streaming=True,
+            **chat_kwargs,
         )
 
         memory_context = final_state.get("memory_context")
@@ -464,11 +493,9 @@ async def stream_rag_agent(
                 for word in msg.split(" "):
                     yield format_sse("token", {"token": word + " "})
             else:
-                meaning_profile = analyze_query_meaning(query)
-                ungrounded_prompt = build_meaning_aligned_ungrounded_prompt(query, meaning_profile)
-                ungrounded_messages = [
-                    SystemMessage(content=ungrounded_prompt),
-                ]
+                meaning_profile = resolve_meaning_profile(final_state.get("meaning_profile"), query)
+                static_p, dynamic_s = build_split_ungrounded_prompts(query, meaning_profile)
+                ungrounded_messages = format_system_messages_for_cache(static_p, dynamic_s, eff_provider)
                 if memory_context:
                     ungrounded_messages.append(SystemMessage(content=memory_context))
                 ungrounded_messages.extend(format_chat_history_messages(chat_history, query))
@@ -497,20 +524,13 @@ async def stream_rag_agent(
                 yield format_sse("token", {"token": token})
 
         elif not is_app_create and intent != "greeting":
-            # Format context with explicit separation and sanitization
-            formatted_contexts = []
-            for i, doc in enumerate(documents):
-                meta = doc.metadata or {}
-                source_name = meta.get("filename", f"document_{i+1}")
-                page_num = meta.get("page", 1)
-                cleaned = sanitize_retrieved_text(doc.page_content)
-                formatted_contexts.append(f"--- Source: {source_name} (Page {page_num}) ---\n{cleaned}")
+            # Format context with numbered provenance headers, sanitization, and token-budget pruning
+            context_budget = int(getattr(settings, "CONTEXT_TOKEN_BUDGET", 1800))
+            context_str, comp_stats = format_grounded_context_chunks(documents, query, max_tokens=context_budget)
 
-            context_str = "\n\n".join(formatted_contexts)
-
-            meaning_profile = analyze_query_meaning(query)
-            grounded_prompt = build_meaning_aligned_grounded_prompt(query, meaning_profile)
-            messages = [SystemMessage(content=grounded_prompt)]
+            meaning_profile = resolve_meaning_profile(final_state.get("meaning_profile"), query)
+            static_p, dynamic_s = build_split_grounded_prompts(query, meaning_profile)
+            messages = format_system_messages_for_cache(static_p, dynamic_s, eff_provider)
             if memory_context:
                 messages.append(SystemMessage(content=memory_context))
 
@@ -518,6 +538,10 @@ async def stream_rag_agent(
 
             user_prompt = GROUNDED_RAG_USER_PROMPT.format(query=query, context=context_str)
             messages.append(HumanMessage(content=user_prompt))
+            logger.info(
+                f"Inference telemetry [stream synth]: intent={meaning_profile.intent} max_tokens={token_budget} "
+                f"ctx_tokens={comp_stats['compressed_tokens']}/{comp_stats['original_tokens']} (saved={comp_stats['tokens_saved']})"
+            )
 
             async for token in safe_stream_tokens(chat_model, messages):
                 accumulated_answer += token
@@ -532,6 +556,46 @@ async def stream_rag_agent(
         if cut_idx is not None:
             accumulated_answer = accumulated_answer[:cut_idx].rstrip()
             yield format_sse("visualization", visualization_data)
+
+        # Post-stream grounding audit and deterministic document evidence attribution
+        if not is_app_create and intent != "greeting" and documents and is_relevant and accumulated_answer:
+            enriched_cits = enrich_citations_with_evidence(
+                citations_list,
+                documents,
+                query=query,
+                answer=accumulated_answer,
+            )
+            citations_list = [c.model_dump() if isinstance(c, Citation) else c for c in enriched_cits]
+            g_res = verify_answer_grounding(
+                answer=accumulated_answer,
+                documents=documents,
+                citations=citations_list,
+                query=query,
+            )
+            generation_grounded = bool(g_res["is_grounded"])
+            if "do not contain sufficient information" in accumulated_answer.lower():
+                response_type = "insufficient_info"
+            else:
+                response_type = "grounded" if generation_grounded else "unverified"
+
+            meta_payload["generation_grounded"] = generation_grounded
+            meta_payload["response_type"] = response_type
+            meta_payload["grounding_score"] = g_res["grounding_score"]
+            meta_payload["citation_count"] = len(citations_list)
+            meta_payload["has_citations"] = len(citations_list) > 0
+
+            appendix = build_evidence_appendix(
+                citations=citations_list,
+                answer=accumulated_answer,
+                is_grounded=generation_grounded,
+                unsupported_claims=g_res.get("unsupported_claims"),
+            )
+            if appendix:
+                accumulated_answer = accumulated_answer.rstrip() + appendix
+                yield format_sse("token", {"token": appendix})
+
+            yield format_sse("citations", {"citations": citations_list})
+            yield format_sse("meta", meta_payload)
 
         # Consolidate interaction into short-term / long-term memory
         try:
@@ -592,27 +656,29 @@ async def stream_rag_agent(
             "model": model,
         })
 
-        # Populate LLM response cache for eligible single-turn queries
+        # Populate LLM response cache (skip caching unverified/hallucinated responses)
         if (
-            cache_key
+            hit_type == "miss"
             and accumulated_answer
-            and intent not in ("greeting", "guardrail_blocked", "app_creation")
             and not visualization_data
+            and response_type != "unverified"
         ):
-            llm_response_cache.put(
-                CachedLLMResponse(
-                    cache_key=cache_key,
-                    answer=accumulated_answer,
-                    citations=citations_list,
-                    response_type=response_type,
-                    intent=intent,
-                    semantic_intent=semantic_intent,
-                    semantic_intent_label=semantic_intent_label,
-                    meaning_query=meaning_query,
-                    generation_grounded=generation_grounded,
-                    room_id=room_id,
-                    document_ids=tuple(sorted(document_ids)) if document_ids else (),
-                )
+            store_cached_response(
+                query=query,
+                meaning_query=meaning_query or pre_profile.meaning_query,
+                answer=accumulated_answer,
+                citations=citations_list,
+                response_type=response_type,
+                intent=intent,
+                semantic_intent=semantic_intent,
+                semantic_intent_label=semantic_intent_label,
+                generation_grounded=generation_grounded,
+                room_id=room_id,
+                document_ids=document_ids,
+                provider=eff_provider,
+                model=eff_model,
+                top_k=top_k,
+                query_vector=cached_query_vec,
             )
 
     except TimeoutError as te:

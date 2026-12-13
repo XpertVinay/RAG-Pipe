@@ -59,6 +59,8 @@ async def resolve_room_and_document_ids(
     if effective_room_id and not effective_docs:
         rd_res = await db.execute(select(RoomDocument.document_id).where(RoomDocument.room_id == effective_room_id))
         effective_docs = [r[0] for r in rd_res.all()]
+        if not effective_docs:
+            effective_docs = ["__none__"]
 
     is_admin = user and getattr(user, "role", "user") == "admin"
     if not is_admin:
@@ -105,6 +107,7 @@ def classify_response_type(
     is_relevant: bool,
     citations: List[Any],
     requires_doc: bool = False,
+    generation_grounded: bool = True,
 ) -> str:
     """Determine response classification tag based on RAG state."""
     if intent == "greeting":
@@ -112,7 +115,7 @@ def classify_response_type(
     if not documents or not is_relevant:
         return "insufficient_info" if requires_doc else "ungrounded_sensible"
     if citations:
-        return "grounded"
+        return "grounded" if generation_grounded else "unverified"
     return "general"
 
 

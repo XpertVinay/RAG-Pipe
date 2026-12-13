@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+import time
 import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -13,11 +14,17 @@ from app.services.guardrail_service import guardrail_service
 
 from app import database
 from app.agent.graph import rag_agent_app
-from app.agent.prompts import is_documentation_required
+from app.agent.nodes import GREETING_PATTERNS, detect_visualization_need
+from app.agent.prompts import analyze_query_meaning, is_documentation_required, should_require_scoped_docs
 from app.agent.state import AgentState
 from app.agent.streaming import stream_rag_agent
 from app.config import get_settings
 from app.core.auth import get_current_user, get_optional_user
+from app.core.llm_cache import (
+    llm_concurrency_limiter,
+    lookup_cached_response,
+    store_cached_response,
+)
 from app.core.logging import logger
 from app.core.rate_limit import RateLimiter
 from app.database import get_db
@@ -383,7 +390,79 @@ async def ask_query(
 
     active_doc_ids = readiness["ready_doc_ids"] if readiness["has_scoped_docs"] else doc_ids
 
-    # Run LangGraph RAG Agent
+    t_query_start = time.perf_counter()
+    eff_provider = (request.provider or settings.DEFAULT_CHAT_PROVIDER).lower()
+    eff_model = request.model or settings.DEFAULT_CHAT_MODEL
+    eff_temp = request.temperature if request.temperature is not None else 0.2
+    eff_top_k = request.top_k or 4
+    pre_profile = analyze_query_meaning(request.message)
+    has_vis = detect_visualization_need(request.message)
+    is_greeting = any(re.match(p, request.message.strip(), re.IGNORECASE) for p in GREETING_PATTERNS)
+
+    cached, hit_type, cached_query_vec = await lookup_cached_response(
+        query=request.message,
+        meaning_query=pre_profile.meaning_query,
+        room_id=effective_room_id,
+        document_ids=active_doc_ids,
+        provider=eff_provider,
+        model=eff_model,
+        top_k=eff_top_k,
+        chat_history=chat_history,
+        temperature=eff_temp,
+        has_visualization=has_vis,
+        semantic_intent=pre_profile.intent,
+        is_greeting=is_greeting,
+    )
+
+    if cached is not None:
+        logger.info(
+            f"Inference telemetry [query cache HIT:{hit_type}]: query='{request.message[:40]}' "
+            f"provider={eff_provider} model={eff_model} latency_ms={round((time.perf_counter()-t_query_start)*1000, 1)}"
+        )
+        meta_payload = {
+            "provider": request.provider,
+            "model": request.model,
+            "response_type": cached.response_type,
+            "intent": cached.intent,
+            "semantic_intent": cached.semantic_intent,
+            "semantic_intent_label": cached.semantic_intent_label,
+            "meaning_query": cached.meaning_query,
+            "is_app_creation": False,
+            "suggested_app_name": "Custom Application Project",
+            "communication_channels": ["Gmeet", "Teams", "Zoom", "others"],
+            "retrieval_retry_count": 0,
+            "generation_grounded": cached.generation_grounded,
+            "citation_count": len(cached.citations),
+            "consulted_memories_count": 0,
+            "consulted_memories": [],
+            "room_id": effective_room_id,
+            "visualization": None,
+            "pii_breach_alert": pii_scan.alert_message if pii_scan.has_pii else None,
+            "pii_masked_preview": pii_scan.masked_text if pii_scan.has_pii else None,
+            "pii_breach_count": pii_scan.breach_count,
+        }
+        assistant_msg = Message(
+            conversation_id=conv_id,
+            role="assistant",
+            content=cached.answer,
+            citations=cached.citations,
+            metadata_info=meta_payload,
+        )
+        db.add(assistant_msg)
+        await db.commit()
+        await db.refresh(assistant_msg)
+        return MessageResponse(
+            id=assistant_msg.id,
+            conversation_id=conv_id,
+            role="assistant",
+            content=assistant_msg.content,
+            citations=[Citation(**c) for c in cached.citations],
+            metadata_info=meta_payload,
+            visualization=None,
+            created_at=assistant_msg.created_at,
+        )
+
+    # Run LangGraph RAG Agent under concurrency bulkhead
     state: AgentState = {
         "query": request.message,
         "original_query": request.message,
@@ -396,9 +475,13 @@ async def ask_query(
         "consulted_memories": [],
         "provider": request.provider,
         "model": request.model,
-        "temperature": request.temperature or 0.2,
-        "top_k": request.top_k or 4,
+        "temperature": eff_temp,
+        "top_k": eff_top_k,
         "intent": "qa",
+        "semantic_intent": pre_profile.intent,
+        "semantic_intent_label": pre_profile.intent_label,
+        "meaning_query": pre_profile.meaning_query,
+        "meaning_profile": pre_profile.to_dict(),
         "documents": [],
         "citations": [],
         "retrieval_retry_count": 0,
@@ -412,7 +495,15 @@ async def ask_query(
         "status_update": "Starting query",
     }
 
-    final_state = await rag_agent_app.ainvoke(state)
+    try:
+        async with llm_concurrency_limiter.acquire():
+            final_state = await rag_agent_app.ainvoke(state)
+    except TimeoutError as te:
+        logger.warning(f"LLM concurrency bulkhead timeout on /query: {te}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI server is currently handling high traffic. Please wait a few seconds and retry.",
+        )
     answer = final_state.get("answer", "No answer generated.")
     visualization_data = final_state.get("visualization")
     citations = [
@@ -427,9 +518,21 @@ async def ask_query(
     generation_grounded = final_state.get("generation_grounded", True)
     consulted_memories = final_state.get("consulted_memories", [])
 
-    requires_doc = is_documentation_required(request.message)
-    response_type = classify_response_type(intent, documents, is_relevant, citations, requires_doc=requires_doc)
-    generation_grounded = bool(documents and is_relevant and citations)
+    requires_doc = should_require_scoped_docs(
+        request.message,
+        document_ids=active_doc_ids,
+        semantic_intent=final_state.get("semantic_intent"),
+    )
+    node_grounded = final_state.get("generation_grounded", True)
+    generation_grounded = bool(documents and is_relevant and citations and node_grounded)
+    response_type = classify_response_type(
+        intent,
+        documents,
+        is_relevant,
+        citations,
+        requires_doc=requires_doc,
+        generation_grounded=generation_grounded,
+    )
 
     user_role = getattr(current_user, "role", "user") if current_user else "user"
     is_admin_or_staff = user_role in ("admin", "staff", "staffs")
@@ -498,6 +601,25 @@ async def ask_query(
             vis_obj = VisualizationArtifact.model_validate(visualization_data)
         except Exception:
             pass
+
+    if hit_type == "miss" and not visualization_data and response_type != "unverified":
+        store_cached_response(
+            query=request.message,
+            meaning_query=meaning_query or pre_profile.meaning_query,
+            answer=answer,
+            citations=citations,
+            response_type=response_type,
+            intent=intent,
+            semantic_intent=semantic_intent,
+            semantic_intent_label=semantic_intent_label,
+            generation_grounded=generation_grounded,
+            room_id=effective_room_id,
+            document_ids=active_doc_ids,
+            provider=eff_provider,
+            model=eff_model,
+            top_k=eff_top_k,
+            query_vector=cached_query_vec,
+        )
 
     return MessageResponse(
         id=assistant_msg.id,

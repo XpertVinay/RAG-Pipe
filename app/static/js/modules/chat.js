@@ -433,8 +433,10 @@
     if (charCounter) charCounter.style.display = 'none';
     if (sendBtn) sendBtn.disabled = true;
 
+    const streamMessageId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     const assistantRow = document.createElement('div');
     assistantRow.className = 'message-row assistant';
+    assistantRow.dataset.messageId = streamMessageId;
     assistantRow.innerHTML = `
       <div class="message-avatar">⚡</div>
       <div class="message-content-wrapper">
@@ -443,7 +445,7 @@
           <span class="status-text">Analyzing query and scoping room references...</span>
         </div>
         <div class="message-bubble streaming-bubble">
-          <div class="bubble-markdown streaming-markdown"></div>
+          <div class="bubble-markdown streaming-markdown" data-message-id="${streamMessageId}"></div>
           <span class="streaming-cursor"></span>
         </div>
       </div>
@@ -487,7 +489,7 @@
         } else if (meta.response_type === 'ungrounded_sensible') {
           avatarEl.textContent = '💡';
           avatarEl.className = 'message-avatar';
-        } else if (meta.response_type === 'insufficient_info') {
+        } else if (meta.response_type === 'insufficient_info' || meta.response_type === 'unverified') {
           avatarEl.textContent = '⚠️';
           avatarEl.className = 'message-avatar insufficient_info';
         } else if (meta.response_type === 'greeting') {
@@ -504,6 +506,7 @@
           RAG.markdown.renderStreaming(bubbleMarkdown, accumulatedContent, {
             isStreaming: true,
             citations: currentCitations,
+            messageId: streamMessageId,
           });
         } else {
           bubbleMarkdown.textContent = accumulatedContent;

@@ -10,29 +10,10 @@ from app.models.multi_agent import AgentRole
 from app.providers.factory import ModelFactory
 
 
-TASK_GENERATOR_SYSTEM_PROMPT = """You are Agent 2: Task Generator.
-Your sole job is to take a high-level goal and requirements specification, then break it down into SMALL, ATOMIC, INDEPENDENT, and TESTABLE micro-tasks.
-
-Rules:
-1. Each micro-task must focus on one single concrete action (e.g., configure schema, implement logic, execute verification script).
-2. Assign the appropriate MCP or native tool (e.g., 'code_sandbox', 'web_research', 'rag_retriever', 'system_monitor', 'deploy_simulator').
-3. Identify if tasks can execute in ISOLATION with each other in PARALLEL ("can_run_parallel": true). If a task requires outputs from earlier tasks, list those task numbers in "dependencies" and set "can_run_parallel": false.
-4. Specify 1-2 unambiguous acceptance criteria per task.
-5. Output a strict JSON list of task objects:
-   [
-     {
-       "task_number": 1,
-       "title": "Short title",
-       "description": "Specific action instructions",
-       "assigned_tools": ["code_sandbox"],
-       "mcp_provider": "native",
-       "dependencies": [],
-       "can_run_parallel": true,
-       "acceptance_criteria": ["Criteria 1", "Criteria 2"],
-       "input_data": {"key": "val"}
-     }
-   ]
-"""
+TASK_GENERATOR_SYSTEM_PROMPT = """You are Agent 2: Task Generator. Decompose a goal and requirements into small, atomic, testable micro-tasks.
+Tools: 'code_sandbox', 'web_research', 'rag_retriever', 'system_monitor', 'deploy_simulator'.
+Set "can_run_parallel": true when dependencies are empty. Output ONLY a strict JSON array of objects with keys:
+task_number, title, description, assigned_tools, mcp_provider, dependencies, can_run_parallel, acceptance_criteria, input_data."""
 
 
 class TaskGeneratorAgent:
@@ -59,11 +40,12 @@ class TaskGeneratorAgent:
         )
 
         try:
-            chat_model = ModelFactory.get_chat_model(
+            chat_model = ModelFactory.get_utility_chat_model(
                 provider_name=self.provider,
                 model_name=self.model,
-                temperature=0.2,
+                temperature=0.1,
                 streaming=False,
+                max_tokens=512,
             )
             resp = await chat_model.ainvoke([
                 SystemMessage(content=TASK_GENERATOR_SYSTEM_PROMPT),

@@ -1127,9 +1127,118 @@
   padding: 0;
 }
 
+.message-bubble ul ul,
+.message-bubble ol ul,
+.message-bubble ul ol,
+.message-bubble ol ol {
+  margin: 4px 0 4px 18px;
+}
+
 .message-bubble li {
   margin-bottom: 5px;
   line-height: 1.55;
+}
+
+.bubble-markdown hr {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 14px 0;
+}
+
+.bubble-markdown a {
+  color: #60a5fa;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bubble-markdown a:hover {
+  color: #93c5fd;
+}
+
+.bubble-markdown mark {
+  background: rgba(250, 204, 21, 0.22);
+  color: #fef08a;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.bubble-markdown kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.bubble-markdown details {
+  margin: 10px 0;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.bubble-markdown summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style: disclosure-closed;
+}
+
+.bubble-markdown details[open] > summary {
+  list-style: disclosure-open;
+  margin-bottom: 8px;
+}
+
+.bubble-markdown dl {
+  margin: 10px 0;
+}
+
+.bubble-markdown dt {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-top: 6px;
+}
+
+.bubble-markdown dd {
+  margin-left: 16px;
+  color: var(--text-secondary);
+}
+
+.bubble-markdown table:not(.markdown-table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 0.85rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: block;
+  overflow-x: auto;
+}
+
+.bubble-markdown table:not(.markdown-table) th {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-weight: 600;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+}
+
+.bubble-markdown table:not(.markdown-table) td {
+  padding: 9px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+.bubble-markdown sub,
+.bubble-markdown sup {
+  font-size: 0.75em;
+  line-height: 0;
 }
 
 .message-bubble blockquote {
@@ -1505,8 +1614,8 @@
 /* Browser Preview Viewports */
 .browser-preview-viewport {
   background: #ffffff;
-  min-height: 220px;
-  max-height: 520px;
+  min-height: 140px;
+  max-height: 640px;
   overflow: auto;
   position: relative;
   transition: height var(--transition-normal);
@@ -1514,10 +1623,13 @@
 
 .browser-preview-iframe {
   width: 100%;
-  height: 260px;
+  height: 220px;
+  min-height: 140px;
+  max-height: 620px;
   border: none;
   display: block;
   background: #ffffff;
+  transition: height 0.15s ease;
 }
 
 .browser-code-viewport {
