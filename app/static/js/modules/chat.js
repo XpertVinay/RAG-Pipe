@@ -326,8 +326,8 @@
           });
         } else {
           bubbleMarkdown.textContent = accumulatedContent;
+          RAG.utils.scheduleScrollToBottom();
         }
-        RAG.utils.scheduleScrollToBottom();
       },
       onCitations: (citations) => {
         currentCitations = citations || [];

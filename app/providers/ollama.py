@@ -1,6 +1,7 @@
 import os
 import socket
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 import httpx
 from langchain_core.embeddings import Embeddings
@@ -15,9 +16,11 @@ from app.providers.base import BaseChatProvider, BaseEmbeddingProvider
 settings = get_settings()
 
 _cached_effective_url: Optional[str] = None
+_URL_CACHE_TTL_SECONDS: float = 60.0
+_resolved_url_cache: Dict[str, Tuple[str, float]] = {}
 
 
-def _probe_socket(url: str, timeout: float = 2.0) -> bool:
+def _probe_socket(url: str, timeout: float = 0.3) -> bool:
     """Fast non-blocking check if target host:port is reachable."""
     try:
         parsed = urlparse(url)
@@ -33,11 +36,17 @@ def invalidate_effective_ollama_url() -> None:
     """Clear cached Ollama URL to force re-probing on connection failures."""
     global _cached_effective_url
     _cached_effective_url = None
+    _resolved_url_cache.clear()
 
 
 def get_effective_ollama_url(base_url: Optional[str] = None) -> str:
     """Resolve reachable Ollama URL whether running in Docker, on host, or container network."""
     global _cached_effective_url
+    cache_key = (base_url or "__default__").rstrip("/")
+    now = time.monotonic()
+    cached_entry = _resolved_url_cache.get(cache_key)
+    if cached_entry and (now - cached_entry[1]) < _URL_CACHE_TTL_SECONDS:
+        return cached_entry[0]
     if _cached_effective_url and not base_url:
         return _cached_effective_url
 
@@ -54,37 +63,40 @@ def get_effective_ollama_url(base_url: Optional[str] = None) -> str:
     # If normalized configured URL is directly reachable, use it
     if _probe_socket(normalized_url):
         logger.info(f"Ollama connected directly via configured URL: '{normalized_url}'")
+        _resolved_url_cache[cache_key] = (normalized_url, now)
+        _resolved_url_cache[normalized_url] = (normalized_url, now)
         if not base_url:
             _cached_effective_url = normalized_url
         return normalized_url
 
-    # Check candidates for resilient local LLM resolution
-    candidates: List[str] = [
-        "http://host.docker.internal:11434",
-    ]
+    # Check candidates for resilient local LLM resolution (deduplicated, preserving order)
+    raw_candidates: List[str] = ["http://host.docker.internal:11434"]
     if is_docker:
-        candidates.extend([
+        raw_candidates.extend([
             "http://ollama:11434",               # Docker network service name
-            "http://host.docker.internal:11434",  # Docker Desktop or Linux host-gateway
             "http://172.17.0.1:11434",            # Standard Linux docker0 host bridge
         ])
     else:
-        candidates.extend([
+        raw_candidates.extend([
             "http://localhost:11434",
             "http://127.0.0.1:11434",
         ])
 
+    candidates = list(dict.fromkeys(raw_candidates))
     for cand in candidates:
         if cand != normalized_url and _probe_socket(cand):
             logger.info(
                 f"Auto-resolved reachable Ollama URL at '{cand}' (configured '{configured_url}' was unreachable)"
             )
+            _resolved_url_cache[cache_key] = (cand, now)
+            _resolved_url_cache[cand] = (cand, now)
             if not base_url:
                 _cached_effective_url = cand
             return cand
 
-    # Default to normalized URL if probing candidates failed
+    # Default to normalized URL if probing candidates failed (cache briefly to avoid repeated stalls)
     logger.warning(f"Ollama socket probe failed for all candidates. Falling back to: '{normalized_url}'")
+    _resolved_url_cache[cache_key] = (normalized_url, now)
     return normalized_url
 
 

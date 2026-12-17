@@ -77,6 +77,11 @@ def detect_repetition_loop(
     tail_len = min(len(text), max_unit_len * repeat_count + 50)
     tail = text[-tail_len:]
 
+    # Fast-path: any repeating trailing block of length >= min_unit_len must end with tail[-min_unit_len:],
+    # so that suffix must also appear earlier in tail[:-min_unit_len].
+    if tail[-min_unit_len:] not in tail[:-min_unit_len]:
+        return None
+
     for unit_len in range(min_unit_len, min(max_unit_len, len(tail) // repeat_count) + 1):
         unit = tail[-unit_len:]
         if len(set(unit.strip())) <= 1:
@@ -243,10 +248,9 @@ async def stream_rag_agent(
             "cache_hit": True,
         }
         yield format_sse("meta", meta_payload)
-        chunk_size = 24
+        chunk_size = 128
         for i in range(0, len(cached.answer), chunk_size):
             yield format_sse("token", {"token": cached.answer[i : i + chunk_size]})
-            await asyncio.sleep(0.005)
         if conversation_id and cached.answer:
             try:
                 from app import database
@@ -272,11 +276,33 @@ async def stream_rag_agent(
         return
 
     try:
-        yield format_sse("status", {"message": "Searching documents & preparing inference..."})
+        fast_greeting_mode = (
+            is_greeting
+            and getattr(settings, "FAST_GREETING_ENABLED", True)
+            and not guardrail_service.scan_query(query)
+        )
+        if fast_greeting_mode:
+            final_state = {
+                "intent": "greeting",
+                "semantic_intent": "greeting",
+                "semantic_intent_label": "Greeting",
+                "meaning_query": pre_profile.meaning_query,
+                "documents": [],
+                "citations": [],
+                "retrieval_retry_count": 0,
+                "generation_grounded": False,
+                "visualization": None,
+                "is_app_creation": False,
+                "consulted_memories": [],
+                "memory_context": "",
+                "needs_visualization": False,
+            }
+        else:
+            yield format_sse("status", {"message": "Searching documents & preparing inference..."})
 
-        async with llm_concurrency_limiter.acquire():
-            # Run workflow up to retrieval & evaluation
-            final_state = await rag_agent_app.ainvoke(initial_state)
+            async with llm_concurrency_limiter.acquire():
+                # Run workflow up to retrieval & evaluation
+                final_state = await rag_agent_app.ainvoke(initial_state)
 
         intent = final_state.get("intent", "qa")
 
@@ -312,10 +338,9 @@ async def stream_rag_agent(
             }
             yield format_sse("status", {"message": "Safety Guardrail triggered: Prohibited inquiry blocked."})
             yield format_sse("meta", meta_payload)
-            chunk_size = 4
+            chunk_size = 96
             for i in range(0, len(refusal_ans), chunk_size):
                 yield format_sse("token", {"token": refusal_ans[i:i+chunk_size]})
-                await asyncio.sleep(0.01)
 
             if conversation_id:
                 try:
@@ -412,18 +437,21 @@ async def stream_rag_agent(
         yield format_sse("status", {"message": status_synthesis})
 
         token_budget = ModelFactory.get_intent_token_budget(semantic_intent, intent)
-        chat_kwargs = {"max_tokens": token_budget} if token_budget is not None else {}
-        chat_model = ModelFactory.get_chat_model(
-            provider_name=provider,
-            model_name=model,
-            temperature=temperature,
-            streaming=True,
-            **chat_kwargs,
-        )
+
+        def _get_stream_chat_model():
+            chat_kwargs = {"max_tokens": token_budget} if token_budget is not None else {}
+            return ModelFactory.get_chat_model(
+                provider_name=provider,
+                model_name=model,
+                temperature=temperature,
+                streaming=True,
+                **chat_kwargs,
+            )
 
         memory_context = final_state.get("memory_context")
 
         if is_app_create:
+            chat_model = _get_stream_chat_model()
             yield format_sse("status", {"message": f"Architecting enterprise application blueprint for '{suggested_app_name}'..."})
             app_prompt = (
                 f"You are a Principal Enterprise Solutions Architect and Technical Lead. The user wants to build and launch an application:\n\n"
@@ -470,10 +498,9 @@ async def stream_rag_agent(
                     "or let me know how I can help you today."
                 )
                 accumulated_answer = fast_greeting
-                for word in fast_greeting.split(" "):
-                    yield format_sse("token", {"token": word + " "})
-                    await asyncio.sleep(0.005)
+                yield format_sse("token", {"token": fast_greeting})
             else:
+                chat_model = _get_stream_chat_model()
                 greeting_messages = [SystemMessage(content=GREETING_SYSTEM_PROMPT)]
                 if memory_context:
                     greeting_messages.append(SystemMessage(content=memory_context))
@@ -490,9 +517,9 @@ async def stream_rag_agent(
             if requires_doc:
                 msg = "The provided documents do not contain sufficient information to answer this question. Please upload relevant files or check your query."
                 accumulated_answer = msg
-                for word in msg.split(" "):
-                    yield format_sse("token", {"token": word + " "})
+                yield format_sse("token", {"token": msg})
             else:
+                chat_model = _get_stream_chat_model()
                 meaning_profile = resolve_meaning_profile(final_state.get("meaning_profile"), query)
                 static_p, dynamic_s = build_split_ungrounded_prompts(query, meaning_profile)
                 ungrounded_messages = format_system_messages_for_cache(static_p, dynamic_s, eff_provider)
@@ -506,6 +533,7 @@ async def stream_rag_agent(
                     yield format_sse("token", {"token": token})
 
         elif not is_app_create and intent != "greeting" and not documents and needs_vis:
+            chat_model = _get_stream_chat_model()
             sample_messages = [
                 SystemMessage(
                     content=(
@@ -524,6 +552,7 @@ async def stream_rag_agent(
                 yield format_sse("token", {"token": token})
 
         elif not is_app_create and intent != "greeting":
+            chat_model = _get_stream_chat_model()
             # Format context with numbered provenance headers, sanitization, and token-budget pruning
             context_budget = int(getattr(settings, "CONTEXT_TOKEN_BUDGET", 1800))
             context_str, comp_stats = format_grounded_context_chunks(documents, query, max_tokens=context_budget)

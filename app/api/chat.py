@@ -722,10 +722,9 @@ async def stream_query(
         async def stream_guardrail_refusal():
             yield f"event: status\ndata: {json.dumps({'message': 'Safety Guardrail triggered: Prohibited inquiry blocked.'})}\n\n"
             yield f"event: meta\ndata: {json.dumps(meta_payload)}\n\n"
-            chunk_size = 4
+            chunk_size = 96
             for i in range(0, len(answer), chunk_size):
                 yield f"event: token\ndata: {json.dumps({'token': answer[i:i+chunk_size]})}\n\n"
-                await asyncio.sleep(0.01)
             yield f"event: done\ndata: {json.dumps({'answer': answer, 'citations': [], **meta_payload})}\n\n"
 
             async with database.AsyncSessionLocal() as s_db:
@@ -772,10 +771,9 @@ async def stream_query(
             }
             yield f"event: status\ndata: {json.dumps({'message': 'Documents processing in RabbitMQ queue...'})}\n\n"
             yield f"event: meta\ndata: {json.dumps(meta)}\n\n"
-            chunk_size = 4
+            chunk_size = 96
             for i in range(0, len(answer), chunk_size):
                 yield f"event: token\ndata: {json.dumps({'token': answer[i:i+chunk_size]})}\n\n"
-                await asyncio.sleep(0.01)
             yield f"event: done\ndata: {json.dumps({'answer': answer, 'citations': [], **meta})}\n\n"
 
             # Persist assistant message in DB

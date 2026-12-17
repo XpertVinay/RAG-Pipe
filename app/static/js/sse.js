@@ -124,8 +124,19 @@ class SSEClient {
         }
 
         buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split('\n\n');
+        const events = buffer.split(/\r?\n\r?\n/);
         buffer = events.pop(); // Keep partial frame in buffer
+
+        let tokenBatch = '';
+        const flushTokenBatch = () => {
+          if (tokenBatch && onToken) {
+            const batch = tokenBatch;
+            tokenBatch = '';
+            onToken(batch);
+          } else {
+            tokenBatch = '';
+          }
+        };
 
         for (const rawEvent of events) {
           if (!rawEvent.trim()) continue;
@@ -133,7 +144,7 @@ class SSEClient {
           let eventType = 'message';
           let eventData = '';
 
-          const lines = rawEvent.split('\n');
+          const lines = rawEvent.split(/\r?\n/);
           for (const line of lines) {
             if (line.startsWith('event:')) {
               eventType = line.slice(6).trim();
@@ -147,12 +158,19 @@ class SSEClient {
           try {
             const parsed = JSON.parse(eventData);
 
+            if (eventType === 'token') {
+              if (onToken && parsed.token) {
+                tokenBatch += parsed.token;
+              }
+              continue;
+            }
+
+            flushTokenBatch();
+
             if (eventType === 'status' && onStatus) {
               onStatus(parsed.message || parsed);
             } else if (eventType === 'meta' && onMeta) {
               onMeta(parsed);
-            } else if (eventType === 'token' && onToken) {
-              onToken(parsed.token || '');
             } else if (eventType === 'citations' && onCitations) {
               onCitations(parsed.citations || []);
             } else if (eventType === 'visualization' && onVisualization) {
@@ -166,6 +184,7 @@ class SSEClient {
             console.error('Failed to parse SSE JSON payload:', eventData, e);
           }
         }
+        flushTokenBatch();
       }
     } catch (err) {
       if (err.name === 'AbortError') {

@@ -7,12 +7,22 @@
   global.RAG = global.RAG || {};
   const RAG = global.RAG;
 
-  // Cache for non-streaming rendered content
+  // Cache for non-streaming rendered content & streaming completed blocks/chunks
   const markdownCache = new Map();
+  const streamingBlockCache = new Map();
+  const streamChunkCache = new Map();
   const lastIframeContent = new Map();
   const iframeUpdateTimeouts = new Map();
   let streamRaf = null;
   let latestStreamJob = null;
+
+  function cacheSetBounded(map, key, value, maxSize = 250) {
+    if (map.size >= maxSize) {
+      const oldestKey = map.keys().next().value;
+      map.delete(oldestKey);
+    }
+    map.set(key, value);
+  }
 
   // Active tab state for interactive preview blocks
   window.__activePreviewTabs = window.__activePreviewTabs || {};
@@ -329,6 +339,10 @@
    */
   function initBrowserPreviewIframes(containerEl, debounce = false) {
     if (!containerEl) return;
+    const hasIframeHint = containerEl.getElementsByClassName
+      ? containerEl.getElementsByClassName('browser-preview-iframe').length > 0
+      : true;
+    if (!hasIframeHint) return;
     const iframes = containerEl.querySelectorAll('.browser-preview-iframe');
     if (!iframes.length) return;
 
@@ -991,15 +1005,61 @@
    */
   function renderMarkdownSegment(rawText, citations = [], options = {}) {
     if (!rawText) return '';
-    let text = rawText;
 
-    // Register citations once per segment if present
+    // Register citations once per segment/message if present (stable key prevents registry leaks during streaming)
     let regKey = '';
     if (citations && citations.length > 0) {
-      regKey = 'cite_' + Math.floor(Math.random() * 1000000);
+      regKey = options.messageId
+        ? `cite_${String(options.messageId).replace(/[^a-zA-Z0-9_-]/g, '')}`
+        : `cite_${Math.floor(Math.random() * 1000000)}`;
       global.__citationsRegistry = global.__citationsRegistry || {};
       global.__citationsRegistry[regKey] = { citations, query: RAG.state?.lastUserQuery || '' };
     }
+
+    // Fast incremental chunk caching during streaming for long multi-paragraph segments
+    if (options.isStreaming && rawText.length > 240 && !options._skipChunkSplit) {
+      const citTag = citations ? citations.length : 0;
+      const msgTag = options.messageId || '';
+      const renderedParts = [];
+      let chunkStart = 0;
+      let searchPos = 0;
+
+      while (searchPos < rawText.length) {
+        const sepIdx = rawText.indexOf('\n\n', searchPos);
+        if (sepIdx === -1) break;
+        const candidate = rawText.slice(chunkStart, sepIdx);
+        // Only split at blank-line boundaries that contain no HTML/pre container tags
+        if (candidate && !/<(?:pre|script|style|table|details|div|ul|ol|dl|blockquote|figure)\b/i.test(candidate)) {
+          const cKey = `${msgTag}:${citTag}:${candidate.length}:${hashString(candidate)}`;
+          let partHtml = streamChunkCache.get(cKey);
+          if (partHtml === undefined) {
+            partHtml = renderMarkdownSegment(candidate, citations, {
+              ...options,
+              isStreaming: false,
+              _skipChunkSplit: true,
+            });
+            cacheSetBounded(streamChunkCache, cKey, partHtml, 300);
+          }
+          if (partHtml) renderedParts.push(partHtml);
+          chunkStart = sepIdx + 2;
+        }
+        searchPos = sepIdx + 2;
+      }
+
+      if (chunkStart > 0) {
+        const tailText = rawText.slice(chunkStart);
+        if (tailText) {
+          const tailHtml = renderMarkdownSegment(tailText, citations, {
+            ...options,
+            _skipChunkSplit: true,
+          });
+          if (tailHtml) renderedParts.push(tailHtml);
+        }
+        return renderedParts.join('\n');
+      }
+    }
+
+    let text = rawText;
 
     // 1. Strip dangerous raw HTML tags (<script>, <style>, <iframe>, etc.) before processing
     text = text.replace(/<(script|style|iframe|frame|frameset|object|embed|applet|form|noscript|template)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
@@ -1216,22 +1276,45 @@
     }
 
     const parsedBlocks = parseContentBlocks(rawText, isStreaming, messageId);
-    let htmlOutput = '';
+    const citCount = citations ? citations.length : 0;
+    const htmlParts = [];
 
-    parsedBlocks.forEach((block) => {
+    for (let idx = 0; idx < parsedBlocks.length; idx++) {
+      const block = parsedBlocks[idx];
+      const isTrailingBlock = idx === parsedBlocks.length - 1;
+      const canCacheBlock = isStreaming && !isTrailingBlock && !block.isStreaming;
+
       if (block.type === 'code') {
-        htmlOutput += renderCodeBlockHtml(block, options);
+        if (canCacheBlock) {
+          const activeTab = (window.__activePreviewTabs && window.__activePreviewTabs[block.blockId]) || 'preview';
+          const bKey = `code:${block.blockId}:${activeTab}:${block.code.length}:${hashString(block.code)}`;
+          let cachedHtml = streamingBlockCache.get(bKey);
+          if (cachedHtml === undefined) {
+            cachedHtml = renderCodeBlockHtml(block, options);
+            cacheSetBounded(streamingBlockCache, bKey, cachedHtml, 250);
+          }
+          htmlParts.push(cachedHtml);
+        } else {
+          htmlParts.push(renderCodeBlockHtml(block, options));
+        }
       } else {
-        htmlOutput += renderMarkdownSegment(block.content, citations, { isStreaming });
+        if (canCacheBlock) {
+          const sKey = `seg:${messageId}:${citCount}:${block.content.length}:${hashString(block.content)}`;
+          let cachedSeg = streamingBlockCache.get(sKey);
+          if (cachedSeg === undefined) {
+            cachedSeg = renderMarkdownSegment(block.content, citations, { isStreaming: false, messageId });
+            cacheSetBounded(streamingBlockCache, sKey, cachedSeg, 250);
+          }
+          htmlParts.push(cachedSeg);
+        } else {
+          htmlParts.push(renderMarkdownSegment(block.content, citations, { isStreaming, messageId }));
+        }
       }
-    });
+    }
+    const htmlOutput = htmlParts.join('');
 
     if (cacheKey) {
-      if (markdownCache.size > 200) {
-        const oldestKey = markdownCache.keys().next().value;
-        markdownCache.delete(oldestKey);
-      }
-      markdownCache.set(cacheKey, htmlOutput);
+      cacheSetBounded(markdownCache, cacheKey, htmlOutput, 200);
     }
 
     return htmlOutput;
@@ -1241,6 +1324,15 @@
    * Replace container HTML while preserving existing browser-preview iframes so streaming never flickers
    */
   function applyHtmlPreservingIframes(target, html) {
+    const hasExistingIframes = target.getElementsByClassName
+      ? target.getElementsByClassName('browser-preview-iframe').length > 0
+      : true;
+
+    if (!hasExistingIframes) {
+      target.innerHTML = html;
+      return;
+    }
+
     const existingIframes = new Map();
     target.querySelectorAll('.browser-preview-iframe').forEach((iframe) => {
       if (iframe.id) existingIframes.set(iframe.id, iframe);
@@ -1260,21 +1352,28 @@
 
   /**
    * Progressive stream renderer called on every SSE token.
-   * Uses requestAnimationFrame and debounced iframe updates for 60fps rendering.
+   * Uses requestAnimationFrame and debounced iframe updates for smooth rendering.
    */
   function renderStreaming(containerEl, accumulatedContent, options = {}) {
     if (!containerEl) return;
+    const citLen = options.citations ? options.citations.length : 0;
+    const renderSig = `${accumulatedContent.length}:${citLen}`;
+    if (containerEl._lastStreamSig === renderSig && containerEl._lastStreamText === accumulatedContent) {
+      return;
+    }
     if (options.messageId && containerEl.dataset && !containerEl.dataset.messageId) {
       containerEl.dataset.messageId = options.messageId;
     }
     const effectiveMsgId = options.messageId || containerEl.dataset?.messageId || '';
-    latestStreamJob = { containerEl, accumulatedContent, options: Object.assign({}, options, { messageId: effectiveMsgId }) };
+    latestStreamJob = { containerEl, accumulatedContent, renderSig, options: Object.assign({}, options, { messageId: effectiveMsgId }) };
 
     if (!streamRaf) {
       streamRaf = requestAnimationFrame(() => {
         streamRaf = null;
         if (!latestStreamJob) return;
-        const { containerEl: target, accumulatedContent: content, options: opt } = latestStreamJob;
+        const { containerEl: target, accumulatedContent: content, renderSig: sig, options: opt } = latestStreamJob;
+        target._lastStreamSig = sig;
+        target._lastStreamText = content;
         const html = renderMarkdown(content, opt.citations || [], { isStreaming: true, messageId: opt.messageId });
         applyHtmlPreservingIframes(target, html);
         initBrowserPreviewIframes(target, true);

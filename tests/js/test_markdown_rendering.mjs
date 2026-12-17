@@ -493,3 +493,32 @@ test('renders citation line ranges, section, matched_quote, and unverified badge
   const cls = sandbox.classifyResponse('Some hallucinated output', { generation_grounded: false }, cits);
   assert.equal(cls.badgeText, 'UNVERIFIED / REVIEW EVIDENCE');
 });
+
+test('incremental streaming caches multi-paragraph chunks and avoids citation registry leaks', () => {
+  const { sandbox, document } = loadMarkdownSandbox();
+  const container = document.createElement('div');
+  const messageId = 'msg_inc_stream_1';
+  const citations = [{ filename: 'guide.pdf', page: 3 }];
+
+  const p1 = 'First paragraph with **bold** text and reference [1].\n\n';
+  const p2 = 'Second paragraph with `inline_code` and `more_code` across a fairly long sentence so total text exceeds threshold for incremental chunk caching.\n\n';
+  const p3 = 'Third paragraph being streamed right now';
+
+  const partial = p1 + p2 + p3;
+  sandbox.renderStreaming(container, partial, {
+    isStreaming: true,
+    citations,
+    messageId,
+  });
+
+  const fullDone = p1 + p2 + p3 + '!';
+  sandbox.renderStreaming(container, fullDone, {
+    isStreaming: true,
+    citations,
+    messageId,
+  });
+
+  const expected = sandbox.renderMarkdown(fullDone, citations, { isStreaming: true, messageId });
+  assert.equal(container.innerHTML, expected);
+  assert.ok(sandbox.__citationsRegistry[`cite_${messageId}`], 'should use deterministic message citation registry key');
+});
